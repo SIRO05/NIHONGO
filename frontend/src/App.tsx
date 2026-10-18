@@ -1,0 +1,57 @@
+import { useEffect } from 'react';
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Layout } from '@/components/Layout';
+import { RequireRole } from '@/components/RequireRole';
+import { StudyTimerProvider } from '@/hooks/studyTimer';
+import { AdminPage } from '@/pages/AdminPage';
+import { LoginPage, RegisterPage } from '@/pages/AuthPages';
+import { HomePage, LevelsPage } from '@/pages/HomePage';
+import { LevelPage } from '@/pages/LevelPage';
+import { GuidePage, SoonPage, SourcesPage } from '@/pages/MiscPages';
+import { ProfilePage } from '@/pages/ProfilePage';
+import { SearchPage } from '@/pages/SearchPage';
+import { SectionPage } from '@/pages/SectionPage';
+import { StatsPage } from '@/pages/StatsPage';
+import { TeacherPage } from '@/pages/TeacherPage';
+import { AllBooksPage, BookPage, LibraryPage } from '@/modules/textbooks/LibraryPages';
+import { MethodPage, ReviewPage } from '@/modules/textbooks/ReviewPage';
+import { UnitPage } from '@/modules/textbooks/UnitPage';
+import { useAuth } from '@/store/auth';
+
+export default function App() {
+  const refresh = useAuth((s) => s.refresh);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  // HashRouter keeps deep links working on static hosting (GitHub Pages) without server rewrites.
+  return (
+    <HashRouter>
+      <StudyTimerProvider>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<HomePage />} />
+            <Route path="levels" element={<LevelsPage />} />
+            <Route path="level/:id" element={<LevelPage />} />
+            <Route path="section/:key" element={<SectionPage />} />
+            <Route path="search" element={<SearchPage />} />
+            <Route path="stats" element={<StatsPage />} />
+            <Route path="login" element={<LoginPage />} />
+            <Route path="register" element={<RegisterPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+            <Route path="teacher" element={<RequireRole roles={['teacher', 'admin']}><TeacherPage /></RequireRole>} />
+            <Route path="admin" element={<RequireRole roles={['admin']}><AdminPage /></RequireRole>} />
+            <Route path="study/:skill" element={<LibraryPage />} />
+            <Route path="library" element={<AllBooksPage />} />
+            <Route path="book/:bookId" element={<BookPage />} />
+            <Route path="book/:bookId/:unitId" element={<UnitPage />} />
+            <Route path="review" element={<ReviewPage />} />
+            <Route path="method" element={<MethodPage />} />
+            <Route path="sources" element={<SourcesPage />} />
+            <Route path="guide" element={<GuidePage />} />
+            <Route path="soon/:id" element={<SoonPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </StudyTimerProvider>
+    </HashRouter>
+  );
+}

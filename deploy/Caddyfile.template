@@ -1,0 +1,29 @@
+# Caddy web server config (installed to /etc/caddy/Caddyfile by deploy/server-setup.sh).
+# SITE_ADDRESS: your domain (HTTPS certificate is obtained automatically) or ":80" for plain HTTP by IP.
+SITE_ADDRESS {
+	encode zstd gzip
+
+	# Optional password for the whole site (e.g. while the site is private). Hash: `caddy hash-password`
+	# basicauth {
+	# 	shiro PASSWORD_HASH
+	# }
+
+	# API (FastAPI backend, see deploy/nihongo.service)
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	# Book pages, audio and word lists: served straight from frontend/public/content (not part of git)
+	handle /content/* {
+		root * APP_DIR/frontend/public
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+
+	# The site itself (built by `npm run build`)
+	handle {
+		root * APP_DIR/frontend/dist
+		try_files {path} /index.html
+		file_server
+	}
+}

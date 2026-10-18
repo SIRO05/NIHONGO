@@ -1,0 +1,134 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AudioButton, playAudio } from '@/components/AudioButton';
+import { useT } from '@/i18n';
+import { splitHighlight } from '@/lib/content';
+import { shuffle } from '@/lib/format';
+import type { Word } from '@/lib/types';
+import { useProgress } from '@/store/progress';
+import { useSettings } from '@/store/settings';
+
+function frontSize(text: string) {
+  const n = [...text].length;
+  return n <= 2 ? 96 : n <= 3 ? 84 : n <= 4 ? 72 : n <= 6 ? 56 : n <= 8 ? 44 : 34;
+}
+
+export function StatusChip({ id }: { id: string }) {
+  const t = useT();
+  const status = useProgress((s) => s.items[id]?.status ?? 'new');
+  const cls = status === 'known' ? 'good' : status === 'learning' ? 'warn' : 'gray';
+  return <span className={`chip ${cls}`}>{t(`status.${status}`)}</span>;
+}
+
+export function FlashCards({ words, sectionLabel }: { words: Word[]; sectionLabel: (w: Word) => [string, string] }) {
+  const t = useT();
+  const { transLang, autoplay, cardFront } = useSettings();
+  const items = useProgress((s) => s.items);
+  const setStatus = useProgress((s) => s.setStatus);
+  const [onlyUnknown, setOnlyUnknown] = useState(false);
+  const [order, setOrder] = useState<string[]>(() => words.map((w) => w.id));
+  const [idx, setIdx] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+
+  const byId = useMemo(() => new Map(words.map((w) => [w.id, w])), [words]);
+  // the deck is frozen when the filter changes so cards don't vanish while you mark them
+  const deck = useMemo(
+    () => order.filter((id) => !onlyUnknown || items[id]?.status !== 'known'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [order, onlyUnknown],
+  );
+  useEffect(() => { setOrder(words.map((w) => w.id)); setIdx(0); setFlipped(false); }, [words]);
+
+  const word = deck[idx] ? byId.get(deck[idx]) : undefined;
+  const done = idx >= deck.length;
+
+  const go = (d: number) => { setFlipped(false); setIdx((i) => Math.max(0, Math.min(deck.length, i + d))); };
+  const flip = () => {
+    setFlipped((f) => {
+      if (!f && autoplay && word) playAudio(word.audio.word);
+      return !f;
+    });
+  };
+  const mark = (status: 'known' | 'learning') => { if (word) { setStatus(word.id, status); go(1); } };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'SELECT') return;
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); }
+      else if (e.key === 'ArrowRight') go(1);
+      else if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === '1') mark('learning');
+      else if (e.key === '2') mark('known');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const toolbar = (
+    <div className="row" style={{ justifyContent: 'center', marginBottom: 18 }}>
+      <button className="btn sm" onClick={() => { setOrder(shuffle(words.map((w) => w.id))); setIdx(0); setFlipped(false); }}>⤮ {t('cards.shuffle')}</button>
+      <label className="row small" style={{ gap: 6, cursor: 'pointer' }}>
+        <input type="checkbox" checked={onlyUnknown} onChange={(e) => { setOnlyUnknown(e.target.checked); setIdx(0); setFlipped(false); }} />
+        {t('cards.onlyUnknown')}
+      </label>
+      <span className="chip gray">{t('cards.of', { i: Math.min(idx + 1, deck.length), n: deck.length })}</span>
+    </div>
+  );
+
+  if (deck.length === 0) return <>{toolbar}<div className="empty">{t('cards.empty')}</div></>;
+  if (done || !word)
+    return (
+      <>
+        {toolbar}
+        <div className="empty">
+          <div style={{ fontSize: 44 }}>🎉</div>
+          <p>{t('cards.done')}</p>
+          <button className="btn primary" onClick={() => { setIdx(0); setFlipped(false); }}>{t('cards.restart')}</button>
+        </div>
+      </>
+    );
+
+  const [before, hit, after] = splitHighlight(word.ex.ja, word.word);
+  const [secNum, secTitle] = sectionLabel(word);
+  const frontText = cardFront === 'word' ? word.word : word.tr[transLang];
+
+  return (
+    <div>
+      {toolbar}
+      <div className="flip-wrap">
+        <div className={`flip ${flipped ? 'flipped' : ''}`} onClick={flip} role="button" aria-label={t('cards.flip')}>
+          <div className="face front">
+            <div className="meta"><span className="num">№ {word.num}</span><span>{word.level}</span></div>
+            <div className="card-status"><StatusChip id={word.id} /></div>
+            <div className={cardFront === 'word' ? 'word' : ''}
+              style={cardFront === 'word' ? { fontSize: frontSize(frontText) } : { fontSize: 26, fontWeight: 650, color: 'var(--accent)' }}>
+              {frontText}
+            </div>
+            <div className="hint">{t('cards.flip')} ↻</div>
+          </div>
+          <div className="face back">
+            <div className="meta"><span className="num">№ {word.num} · {word.level}</span><span className="jp">{word.word}</span></div>
+            <div className="reading">{word.reading}</div>
+            <div className="meaning">{word.tr[transLang]}</div>
+            {word.ex.ja && (
+              <div className="ex">{before}<mark>{hit}</mark>{after}</div>
+            )}
+            <div className="ex-tr">{word.ex[transLang]}</div>
+            <div className="audio-row">
+              <AudioButton path={word.audio.word} label={t('cards.word')} />
+              <AudioButton path={word.audio.example} label={t('cards.example')} />
+            </div>
+            <div className="section-tag"><b>SECTION {secNum}</b>　｜　<span className="jp">{secTitle}</span></div>
+          </div>
+        </div>
+      </div>
+      <div className="card-controls">
+        <button className="btn icon" onClick={() => go(-1)} disabled={idx === 0} aria-label="prev">←</button>
+        <button className="btn warn" onClick={() => mark('learning')}>{t('cards.learning')}</button>
+        <button className="btn" onClick={flip}>↻ {t('cards.flip')}</button>
+        <button className="btn good" onClick={() => mark('known')}>✓ {t('cards.know')}</button>
+        <button className="btn icon" onClick={() => go(1)} aria-label="next">→</button>
+      </div>
+      <p className="small muted" style={{ textAlign: 'center', marginTop: 14 }}>{t('cards.hint')}</p>
+    </div>
+  );
+}

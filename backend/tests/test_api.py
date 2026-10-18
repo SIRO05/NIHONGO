@@ -1,0 +1,103 @@
+from datetime import datetime, timedelta, timezone
+
+from app.db import SessionLocal
+from app.models import User
+
+
+def test_register_login_me(client, make_user):
+    h = make_user('alice@example.com', name='Alice')
+    me = client.get('/api/auth/me', headers=h).json()
+    assert me['name'] == 'Alice' and me['role'] == 'student'
+    assert client.post('/api/auth/login', json={'email': 'alice@example.com', 'password': 'bad'}).status_code == 401
+    assert client.get('/api/auth/me').status_code == 401
+    r = client.patch('/api/auth/me', headers=h, json={'ui_lang': 'uz', 'trans_lang': 'en'}).json()
+    assert (r['ui_lang'], r['trans_lang']) == ('uz', 'en')
+
+
+def test_heartbeat_is_capped_by_wall_clock(client, make_user):
+    h = make_user('timer@example.com')
+    assert client.post('/api/time/heartbeat', headers=h, json={'activity': 'kanji_cards', 'scope': 'N3-1-1', 'seconds': 15}).json()['credited'] == 15
+    # an immediate second heartbeat cannot claim another 60 s
+    assert client.post('/api/time/heartbeat', headers=h, json={'activity': 'kanji_cards', 'scope': 'N3-1-1', 'seconds': 60}).json()['credited'] <= 6
+    client.post('/api/time/heartbeat', headers=h, json={'activity': 'unknown-thing', 'seconds': 5})
+    stats = client.get('/api/me/stats', headers=h).json()['time']
+    assert stats['by_scope']['N3-1-1']['activities']['kanji_cards'] >= 15
+    assert 'other' in stats['by_activity'] and stats['total'] == sum(stats['by_activity'].values())
+
+
+def test_progress_latest_wins(client, make_user):
+    h = make_user('prog@example.com')
+    now = datetime.now(timezone.utc)
+    client.put('/api/progress', headers=h, json=[{'word_id': 'N3-0001', 'status': 'known', 'updated_at': now.isoformat()}])
+    older = (now - timedelta(days=1)).isoformat()
+    rows = client.put('/api/progress', headers=h, json=[{'word_id': 'N3-0001', 'status': 'learning', 'updated_at': older},
+                                                         {'word_id': 'N2-0005', 'status': 'learning', 'updated_at': older}]).json()
+    by_id = {r['word_id']: r['status'] for r in rows}
+    assert by_id == {'N3-0001': 'known', 'N2-0005': 'learning'}
+    assert client.get('/api/me/stats', headers=h).json()['progress'] == {'N3': {'known': 1, 'learning': 0}, 'N2': {'known': 0, 'learning': 1}}
+
+
+def test_teacher_groups_flow(client, make_user):
+    teacher = make_user('teacher@example.com', name='Sensei')
+    student = make_user('student@example.com', name='Taro')
+    assert client.post('/api/groups', headers=student, json={'name': 'x'}).status_code == 403
+    with SessionLocal() as db:
+        db.query(User).filter_by(email='teacher@example.com').update({'role': 'teacher'}); db.commit()
+    g = client.post('/api/groups', headers=teacher, json={'name': 'N3 class'}).json()
+    assert client.post('/api/groups/join', headers=student, json={'code': g['invite_code'].lower()}).status_code == 200
+    client.post('/api/time/heartbeat', headers=student, json={'activity': 'quiz', 'scope': 'N3-1-2', 'seconds': 20})
+    detail = client.get(f"/api/groups/teaching/{g['id']}", headers=teacher).json()
+    assert detail['students'][0]['name'] == 'Taro' and detail['students'][0]['by_activity']['quiz'] == 20
+    sid = detail['students'][0]['id']
+    assert client.get(f"/api/groups/teaching/{g['id']}/students/{sid}", headers=teacher).json()['time']['total'] == 20
+    other = make_user('other-teacher@example.com')
+    assert client.get(f"/api/groups/teaching/{g['id']}", headers=other).status_code == 403
+
+
+def test_admin(client, make_user):
+    r = client.post('/api/auth/login', json={'email': 'admin@example.com', 'password': 'adminpass'})
+    admin = {'Authorization': f"Bearer {r.json()['token']}"}
+    user = make_user('promote@example.com')
+    assert client.get('/api/admin/stats', headers=user).status_code == 403
+    stats = client.get('/api/admin/stats', headers=admin).json()
+    assert stats['users'] >= 2
+    uid = next(u['id'] for u in client.get('/api/admin/users?search=promote', headers=admin).json())
+    assert client.patch(f'/api/admin/users/{uid}', headers=admin, json={'role': 'teacher'}).json()['role'] == 'teacher'
+    assert client.patch(f'/api/admin/users/{uid}', headers=admin, json={'is_active': False}).status_code == 200
+    assert client.get('/api/auth/me', headers=user).status_code == 401
+    me = client.get('/api/auth/me', headers=admin).json()
+    assert client.patch(f"/api/admin/users/{me['id']}", headers=admin, json={'role': 'student'}).status_code == 400
+
+
+def test_quiz_results(client, make_user):
+    h = make_user('quiz@example.com')
+    assert client.post('/api/quiz/results', headers=h, json={'scope': 'N3-1-1', 'mode': 'meaning', 'total': 5, 'correct': 6}).status_code == 422
+    client.post('/api/quiz/results', headers=h, json={'scope': 'N3-1-1', 'mode': 'meaning', 'total': 10, 'correct': 7, 'duration_sec': 60})
+    assert client.get('/api/quiz/results', headers=h).json()[0]['correct'] == 7
+    assert client.get('/api/me/stats', headers=h).json()['quiz'] == {'quizzes': 1, 'questions': 10, 'correct': 7}
+
+
+def test_study_state_sync(client, make_user):
+    h = make_user('state@example.com')
+    now = datetime.now(timezone.utc)
+    old = (now - timedelta(hours=1)).isoformat()
+    r = client.put('/api/state', headers=h, json=[{'key': 'unit:irodori-starter:L01', 'value': '{"status":"done"}', 'updated_at': now.isoformat()},
+                                               {'key': 'srs:g1', 'value': '{"due":1}', 'updated_at': now.isoformat()}])
+    assert r.status_code == 200 and len(r.json()) == 2
+    client.put('/api/state', headers=h, json=[{'key': 'unit:irodori-starter:L01', 'value': '{"status":"new"}', 'updated_at': old}])
+    rows = client.get('/api/state?prefix=unit:', headers=h).json()
+    assert [(x['key'], x['value']) for x in rows] == [('unit:irodori-starter:L01', '{"status":"done"}')]
+    other = make_user('state2@example.com')
+    assert client.get('/api/state', headers=other).json() == []
+
+
+def test_hidden_books(client, make_user):
+    r = client.post('/api/auth/login', json={'email': 'admin@example.com', 'password': 'adminpass'})
+    admin = {'Authorization': f"Bearer {r.json()['token']}"}
+    user = make_user('lib@example.com')
+    assert client.put('/api/admin/library/hidden', headers=user, json=['jlpt-n1']).status_code == 403
+    assert client.put('/api/admin/library/hidden', headers=admin, json=['../x']).status_code == 422
+    assert client.put('/api/admin/library/hidden', headers=admin, json=['jlpt-n1', 'buddy-n3', 'jlpt-n1']).json() == ['buddy-n3', 'jlpt-n1']
+    assert client.get('/api/library/hidden').json() == ['buddy-n3', 'jlpt-n1']
+    client.put('/api/admin/library/hidden', headers=admin, json=[])
+    assert client.get('/api/library/hidden').json() == []

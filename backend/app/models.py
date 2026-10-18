@@ -1,0 +1,121 @@
+from datetime import date, datetime, timezone
+
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+ROLES = ('student', 'teacher', 'admin')
+CARD_STATUSES = ('new', 'learning', 'known')
+# Study activities tracked by the time controller. New modules add their key here.
+ACTIVITIES = ('kanji_cards', 'kanji_list', 'quiz', 'listening', 'reading', 'grammar', 'other')
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class User(Base):
+    __tablename__ = 'users'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    password_hash: Mapped[str] = mapped_column(String(100))
+    role: Mapped[str] = mapped_column(String(20), default='student')
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    ui_lang: Mapped[str] = mapped_column(String(5), default='ru')
+    trans_lang: Mapped[str] = mapped_column(String(5), default='ru')
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    groups_owned: Mapped[list['Group']] = relationship(back_populates='teacher', cascade='all, delete-orphan')
+
+
+class Group(Base):
+    """A class created by a teacher; students join it with the invite code."""
+
+    __tablename__ = 'groups'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    teacher_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'))
+    invite_code: Mapped[str] = mapped_column(String(12), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    teacher: Mapped[User] = relationship(back_populates='groups_owned')
+    members: Mapped[list['GroupMember']] = relationship(back_populates='group', cascade='all, delete-orphan')
+
+
+class GroupMember(Base):
+    __tablename__ = 'group_members'
+
+    group_id: Mapped[int] = mapped_column(ForeignKey('groups.id', ondelete='CASCADE'), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    group: Mapped[Group] = relationship(back_populates='members')
+    user: Mapped[User] = relationship()
+
+
+class CardProgress(Base):
+    __tablename__ = 'card_progress'
+
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    word_id: Mapped[str] = mapped_column(String(20), primary_key=True)  # e.g. "N3-0027"
+    status: Mapped[str] = mapped_column(String(10), default='new')
+    correct: Mapped[int] = mapped_column(Integer, default=0)
+    wrong: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TimeLog(Base):
+    """Seconds spent per user, day, activity and scope (e.g. a section key "N3-1-2")."""
+
+    __tablename__ = 'time_logs'
+    __table_args__ = (UniqueConstraint('user_id', 'day', 'activity', 'scope'),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    activity: Mapped[str] = mapped_column(String(20))
+    scope: Mapped[str] = mapped_column(String(30), default='')
+    seconds: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class QuizResult(Base):
+    __tablename__ = 'quiz_results'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    scope: Mapped[str] = mapped_column(String(30))
+    mode: Mapped[str] = mapped_column(String(20))
+    total: Mapped[int] = mapped_column(Integer)
+    correct: Mapped[int] = mapped_column(Integer)
+    duration_sec: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class StudyState(Base):
+    """Generic synced key/value study state for the textbook modules (grammar, reading, listening).
+
+    Keys are namespaced by the client, e.g. "unit:irodori-starter:L01" (unit progress, answers, notes)
+    or "srs:<card id>" (a spaced-repetition card with its schedule). The newest version of a key wins.
+    """
+
+    __tablename__ = 'study_state'
+
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    key: Mapped[str] = mapped_column(String(120), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)  # JSON
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SiteSetting(Base):
+    """Site-wide settings managed by admins (JSON values), e.g. "hidden_books": ["jlpt-n1", ...]."""
+
+    __tablename__ = 'site_settings'
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, default='null')
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
