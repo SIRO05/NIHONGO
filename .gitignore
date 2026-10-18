@@ -1,0 +1,24 @@
+# ── Book content (copyrighted: ARC Academy / Ask Publishing) — generated locally, never commit ──
+frontend/public/content/
+content-src/
+.work/
+
+# ── Python ──
+backend/.venv/
+backend/.env
+*.db
+backend/backups/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# ── Node ──
+frontend/node_modules/
+frontend/dist/
+
+# ── Local tooling ──
+.claude/
+.DS_Store
+*.tsbuildinfo
+
+.vscode
