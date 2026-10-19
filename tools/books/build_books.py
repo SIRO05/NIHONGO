@@ -9,18 +9,27 @@ and writes everything to frontend/public/content/books/ (git-ignored, the books 
     books/<id>/a/<track>.mp3    audio tracks (re-encoded, mono)
 
     python3 tools/books/build_books.py [--only irodori-starter] [--books-dir ../books]
+
+Copyright: only books marked "free": true (いろどり, official JLPT samples — free for study) go into the shared
+library everyone sees. Paid textbooks are imported by each user from their own copy (the site's "Import a textbook"
+page, stored in backend/data, local network only). --all also builds/lists paid configs (private use only);
+--prune deletes already built folders of books that are not in the shared library any more.
 """
 import argparse
 import json
 import re
+import shutil
 import statistics
 import subprocess
 import zipfile
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
-import pymupdf
-from PIL import Image
+try:  # not needed for --index-only / --prune
+    import pymupdf
+    from PIL import Image
+except ImportError:
+    pymupdf = Image = None
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'content-src' / 'books'
@@ -291,16 +300,25 @@ def main():
     ap.add_argument('--books-dir', default=str(ROOT.parent / 'books'))
     ap.add_argument('--only', nargs='*')
     ap.add_argument('--jobs', type=int, default=8)
+    ap.add_argument('--all', action='store_true', help='also paid books (private use only — never publish them)')
+    ap.add_argument('--index-only', action='store_true', help='only rewrite index.json')
+    ap.add_argument('--prune', action='store_true', help='delete built folders of books not in the shared library')
     args = ap.parse_args()
+    if not args.index_only and not args.prune and pymupdf is None:
+        raise SystemExit('pip install pymupdf pillow')
     OUT.mkdir(parents=True, exist_ok=True)
     configs = []
     for f in sorted(SRC.glob('*.json')):
         data = json.load(open(f, encoding='utf-8'))
         configs.extend(data if isinstance(data, list) else [data])
+    skipped = [b['id'] for b in configs if not b.get('free') and not args.all]
+    if skipped:
+        print('not in the shared library (not free; import them on the site instead):', ', '.join(skipped))
+    configs = [b for b in configs if b.get('free') or args.all]
     index_path = OUT / 'index.json'
     index = {b['id']: b for b in json.load(open(index_path))['books']} if index_path.exists() else {}
     for book in configs:
-        if args.only and book['id'] not in args.only:
+        if args.index_only or (args.only and book['id'] not in args.only):
             continue
         print('building', book['id'], flush=True)
         index[book['id']] = build_book(book, Path(args.books_dir), args.jobs)
@@ -320,6 +338,11 @@ def main():
     books = [index[i] for i in order if i in index]
     json.dump({'books': books}, open(index_path, 'w', encoding='utf-8'), ensure_ascii=False)
     print('books:', len(books))
+    if args.prune:
+        for d in OUT.iterdir():
+            if d.is_dir() and d.name not in order:
+                print('removing', d)
+                shutil.rmtree(d)
 
 
 if __name__ == '__main__':

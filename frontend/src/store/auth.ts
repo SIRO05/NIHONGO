@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { api, ApiError } from '@/lib/api';
+import { closeFileSession, openFileSession } from '@/lib/imports';
 import { safeStorage } from '@/lib/storage';
 import type { User } from '@/lib/types';
 import { useProgress } from './progress';
@@ -19,6 +20,7 @@ interface AuthState {
 
 async function onSignedIn(token: string, user: User, set: (s: Partial<AuthState>) => void) {
   set({ token, user });
+  void openFileSession();
   // keep the language choices the visitor already made as a guest
   const { uiLang, transLang } = useSettings.getState();
   if (user.ui_lang !== uiLang || user.trans_lang !== transLang) {
@@ -45,6 +47,7 @@ export const useAuth = create<AuthState>()(
       logout: () => {
         void useProgress.getState().flush();
         void useStudy.getState().flush();
+        void closeFileSession();
         set({ token: null, user: null });
         useProgress.getState().detachUser();
         useStudy.getState().detachUser();
@@ -54,6 +57,7 @@ export const useAuth = create<AuthState>()(
         try {
           const user = await api<User>('/auth/me');
           set({ user });
+          void openFileSession();
           if (useProgress.getState().owner !== String(user.id)) await useProgress.getState().attachUser(user.id);
           if (useStudy.getState().owner !== String(user.id)) await useStudy.getState().attachUser(user.id);
         } catch (e) {

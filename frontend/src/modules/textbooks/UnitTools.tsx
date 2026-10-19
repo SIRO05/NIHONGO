@@ -2,10 +2,28 @@ import { useEffect, useRef, useState } from 'react';
 import { useT, type TKey } from '@/i18n';
 import type { Book, Skill, Unit } from '@/lib/books';
 import { clock, formatDuration } from '@/lib/format';
-import { useStudy, useUnitState, type Card, type CardType } from '@/store/studyState';
+import { useSettings } from '@/store/settings';
+import { useStudy, useUnitState, type Card, type CardType, type TimerRun } from '@/store/studyState';
 
-/** The method checklist of a lesson: six evidence-based steps for the chosen skill. */
-export function MethodSteps({ book, unit, skill }: { book: Book; unit: Unit; skill: Skill }) {
+/** What the book's authors recommend (found in the preface by the importer, or summarised by AI). */
+function BookGuideBox({ book, onOpenPage }: { book: Book; onOpenPage?: (p: number) => void }) {
+  const t = useT();
+  const g = book.guide;
+  const items = (g?.steps?.length ? g.steps : g?.tips ?? []).filter((x) => x.trim());
+  if (!g || (!items.length && !g.summary && !g.pages)) return null;
+  return (
+    <details className="guide-box" open>
+      <summary><b>📖 {t('guide.title')}</b></summary>
+      {g.summary && <p className="small" style={{ margin: '6px 0' }}>{g.summary}</p>}
+      {items.length > 0 && <ul className="small jp" style={{ margin: '6px 0', paddingLeft: 18 }}>{items.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+      {g.schedule && <p className="small muted" style={{ margin: '4px 0' }}>🗓 {t('guide.schedule')}: {g.schedule}</p>}
+      {g.pages && onOpenPage && <button className="btn sm ghost" onClick={() => onOpenPage(g.pages![0])}>📄 {t('guide.pages', { a: g.pages[0], b: g.pages[1] })}</button>}
+    </details>
+  );
+}
+
+/** The method checklist of a lesson: six evidence-based steps for the chosen skill (+ the authors' own advice). */
+export function MethodSteps({ book, unit, skill, onOpenPage }: { book: Book; unit: Unit; skill: Skill; onOpenPage?: (p: number) => void }) {
   const t = useT();
   const st = useUnitState(book.id, unit.id);
   const patch = useStudy((s) => s.patchUnit);
@@ -13,6 +31,7 @@ export function MethodSteps({ book, unit, skill }: { book: Book; unit: Unit; ski
   const done = steps.filter((k) => st.steps[k]).length;
   return (
     <div className="stack" style={{ gap: 8 }}>
+      <BookGuideBox book={book} onOpenPage={onOpenPage} />
       <div className="bar"><span className="known" style={{ width: `${(done / steps.length) * 100}%` }} /></div>
       {steps.map((k, i) => (
         <label key={k} className={`step ${st.steps[k] ? 'done' : ''}`}>
@@ -239,41 +258,152 @@ export function NotesPanel({ book, unit }: { book: Book; unit: Unit }) {
   return <textarea className="input" rows={12} value={text} placeholder={t('notes.placeholder')} onChange={(e) => setText(e.target.value)} />;
 }
 
-/** Reading timer: counts towards the lesson total and warns when the goal time is over. */
+/** Beeps made with Web Audio (no sound files). `at` is seconds from now — the audio clock is not slowed down in
+ * background tabs, so the goal alarm is scheduled in advance and rings on time even if the tab is hidden. */
+function beep(ctx: AudioContext, kind: 'goal' | 'remind', at = 0): OscillatorNode[] {
+  const notes = kind === 'goal' ? [880, 660, 880, 660, 1046, 1318] : [988, 784];
+  return notes.map((f, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    const t0 = ctx.currentTime + Math.max(0, at) + i * 0.26;
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.24);
+    o.connect(g).connect(ctx.destination);
+    o.start(t0); o.stop(t0 + 0.26);
+    return o;
+  });
+}
+
+/**
+ * Lesson timer (e.g. timed 読解 like in the exam): the learner sets a goal; at the goal it rings and vibrates, then keeps
+ * counting and shows how far over the goal they are. "Finish" stores the attempt (goal vs. spent) in the lesson.
+ */
 export function ReadingTimer({ book, unit }: { book: Book; unit: Unit }) {
   const t = useT();
   const st = useUnitState(book.id, unit.id);
   const patch = useStudy((s) => s.patchUnit);
-  const [running, setRunning] = useState(false);
-  const [sec, setSec] = useState(0);
-  const [goal, setGoal] = useState(10);
+  const { timerSound, timerRepeat, set } = useSettings();
+  const [goal, setGoal] = useState(st.timerGoal ?? 10);
+  const [base, setBase] = useState(0); // seconds counted before the current run
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [result, setResult] = useState<TimerRun | null>(null);
+  const ctx = useRef<AudioContext | null>(null);
+  const scheduled = useRef<OscillatorNode[]>([]);
+  const rang = useRef({ goal: false, minute: 0 });
   const saved = useRef(0);
+  const running = startedAt !== null;
+  const sec = Math.floor(base + (running ? (now - startedAt) / 1000 : 0));
+  const goalSec = goal * 60;
+  const over = sec >= goalSec;
+  const fmt = (x: number) => clock(Math.abs(x));
+
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(() => setSec((s) => s + 1), 1000);
+    const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
   }, [running]);
-  // store the time in the lesson every 15 s and when stopped
+  const cancelScheduled = () => { scheduled.current.forEach((o) => { try { o.stop(); } catch { /* already played */ } }); scheduled.current = []; };
+  useEffect(() => () => { cancelScheduled(); void ctx.current?.close(); }, []);
+
+  // goal reached: ring (if not already scheduled), vibrate; then optional reminders every minute
+  useEffect(() => {
+    if (!running) return;
+    if (over && !rang.current.goal) {
+      rang.current.goal = true;
+      if (timerSound && ctx.current && !scheduled.current.length) beep(ctx.current, 'goal');
+      scheduled.current = [];
+      navigator.vibrate?.([300, 150, 300, 150, 300]);
+    }
+    const m = over ? Math.floor((sec - goalSec) / 60) : 0;
+    if (over && m > rang.current.minute) {
+      rang.current.minute = m;
+      if (timerRepeat && timerSound && ctx.current) beep(ctx.current, 'remind');
+      if (timerRepeat) navigator.vibrate?.(200);
+    }
+  }, [sec, over, running]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the tab title shows the overtime, so it is visible from other tabs too
+  useEffect(() => {
+    if (!running || !over) return;
+    const old = document.title;
+    document.title = `⏰ +${fmt(sec - goalSec)} · ${old.replace(/^⏰ \S+ · /, '')}`;
+    return () => { document.title = old.replace(/^⏰ \S+ · /, ''); };
+  }, [running, over, sec]); // eslint-disable-line react-hooks/exhaustive-deps
+  // store the time in the lesson every 15 s and when paused
   useEffect(() => {
     if (sec - saved.current >= 15 || (!running && sec > saved.current)) {
       patch(book.id, unit.id, { readSeconds: st.readSeconds + (sec - saved.current) });
       saved.current = sec;
     }
   }, [sec, running]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const start = () => {
+    setResult(null);
+    if (!ctx.current) {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      ctx.current = AC ? new AC() : null;
+    }
+    void ctx.current?.resume();
+    cancelScheduled();
+    if (timerSound && ctx.current && sec < goalSec) scheduled.current = beep(ctx.current, 'goal', goalSec - sec);
+    rang.current.goal = sec >= goalSec;
+    setNow(Date.now()); setStartedAt(Date.now());
+  };
+  const pause = () => { cancelScheduled(); setBase(sec); setStartedAt(null); };
+  const reset = () => { cancelScheduled(); setStartedAt(null); setBase(0); saved.current = 0; rang.current = { goal: false, minute: 0 }; };
+  const finish = () => {
+    if (!sec) return;
+    const run: TimerRun = { goal: goalSec, spent: sec, at: new Date().toISOString() };
+    patch(book.id, unit.id, { readSeconds: st.readSeconds + (sec - saved.current), timerGoal: goal, timerLog: [run, ...(st.timerLog ?? [])].slice(0, 10) });
+    reset(); setResult(run);
+  };
   const units = { h: t('time.h'), m: t('time.m'), s: t('time.s') };
-  const over = sec >= goal * 60;
+  const pct = Math.round((sec / goalSec) * 100);
+
   return (
     <div className="stack" style={{ gap: 10, alignItems: 'center' }}>
-      <div className={`timer-face ${over ? 'over' : ''}`}>{clock(sec)}</div>
-      <div className="bar" style={{ width: '100%' }}><span className={over ? 'learning' : 'known'} style={{ width: `${Math.min(100, (sec / (goal * 60)) * 100)}%` }} /></div>
-      <div className="row">
-        <button className="btn primary" onClick={() => setRunning((r) => !r)}>{running ? t('timer.pause') : t('timer.start')}</button>
-        <button className="btn" onClick={() => { setRunning(false); setSec(0); saved.current = 0; }}>{t('timer.reset')}</button>
-        <label className="row small">{t('timer.target')}
-          <input className="input" type="number" min={1} max={90} value={goal} style={{ width: 64 }} onChange={(e) => setGoal(Math.max(1, Number(e.target.value) || 1))} />
-        </label>
+      {over && <div className="timer-alert" role="alert">{t('timer.goalReached')} <b>{t('timer.overBy', { t: fmt(sec - goalSec) })}</b></div>}
+      <div className={`timer-face ${over ? 'over' : ''}`}>{over ? `+${fmt(sec - goalSec)}` : clock(sec)}</div>
+      <div className="small muted">
+        {over ? t('timer.spent', { spent: fmt(sec), goal: fmt(goalSec), p: pct }) : t('timer.left', { t: fmt(goalSec - sec) })}
       </div>
-      {over && <p className="small" style={{ color: 'var(--warn)', margin: 0 }}>{t('timer.over')}</p>}
+      <div className="bar" style={{ width: '100%' }}>
+        <span className="known" style={{ width: `${Math.min(100, (sec / goalSec) * 100)}%` }} />
+        {over && <span className="over-fill" style={{ width: `${Math.min(100, ((sec - goalSec) / goalSec) * 100)}%` }} />}
+      </div>
+      <div className="row" style={{ justifyContent: 'center' }}>
+        <button className="btn primary" onClick={running ? pause : start}>{running ? t('timer.pause') : t('timer.start')}</button>
+        <button className="btn good" disabled={!sec} onClick={finish}>{t('timer.finish')}</button>
+        <button className="btn" disabled={!sec} onClick={reset}>{t('timer.reset')}</button>
+      </div>
+      <div className="row small" style={{ justifyContent: 'center' }}>
+        <label className="row" style={{ gap: 6 }}>{t('timer.target')}
+          <input className="input" type="number" min={1} max={180} value={goal} style={{ width: 70 }} disabled={running}
+            onChange={(e) => { const g = Math.max(1, Math.min(180, Number(e.target.value) || 1)); setGoal(g); rang.current.goal = sec >= g * 60; }} />
+        </label>
+        <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={timerSound} onChange={(e) => set({ timerSound: e.target.checked })} /> 🔔 {t('timer.sound')}</label>
+        <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={timerRepeat} onChange={(e) => set({ timerRepeat: e.target.checked })} /> {t('timer.repeat')}</label>
+      </div>
+      {result && (
+        <div className={`timer-result ${result.spent > result.goal ? 'over' : 'ok'}`}>
+          <b>{t('timer.result', { spent: fmt(result.spent), goal: fmt(result.goal) })}</b>
+          <span>{result.spent > result.goal ? t('timer.resultOver', { t: fmt(result.spent - result.goal) }) : t('timer.resultUnder', { t: fmt(result.goal - result.spent) })}</span>
+        </div>
+      )}
+      {over && <p className="small" style={{ color: 'var(--warn)', margin: 0, textAlign: 'center' }}>{t('timer.over')}</p>}
+      {(st.timerLog?.length ?? 0) > 0 && (
+        <div className="stack" style={{ gap: 4, width: '100%' }}>
+          <b className="small">{t('timer.history')}</b>
+          {st.timerLog!.slice(0, 5).map((r) => (
+            <div key={r.at} className="row small" style={{ justifyContent: 'space-between' }}>
+              <span className="muted">{new Date(r.at).toLocaleDateString()}</span>
+              <span>{fmt(r.spent)} / {fmt(r.goal)}</span>
+              <span className={`chip ${r.spent > r.goal ? 'warn' : 'good'}`}>{r.spent > r.goal ? `+${fmt(r.spent - r.goal)}` : `−${fmt(r.goal - r.spent)}`}</span>
+            </div>
+          ))}
+        </div>
+      )}
       <p className="small muted" style={{ margin: 0 }}>{t('timer.total', { t: formatDuration(st.readSeconds, units) })}</p>
     </div>
   );

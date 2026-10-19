@@ -9,6 +9,7 @@ echo "== code"
 git pull --ff-only
 echo "== backend dependencies"
 backend/.venv/bin/pip install -q -r backend/requirements.txt
+backend/.venv/bin/pip install -q -r backend/requirements-ai.txt || echo 'AI analysis not installed (optional)'
 echo "== frontend build"
 npm --prefix frontend ci --no-audit --no-fund --loglevel=error
 NIHONGO_SKIP_CONTENT=1 npm --prefix frontend run build

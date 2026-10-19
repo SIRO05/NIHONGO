@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GuestHint } from '@/components/GuestHint';
+import { ImageViewer } from '@/components/Zoom';
 import { useActivity } from '@/hooks/studyTimer';
 import { useT, type TKey } from '@/i18n';
 import { bookAsset, pageUrl, SKILLS, type Skill } from '@/lib/books';
@@ -15,6 +16,7 @@ export function ReviewPage() {
   const remove = useStudy((s) => s.remove);
   const [filter, setFilter] = useState<Skill | 'all'>('all');
   const [shown, setShown] = useState(false);
+  const [viewer, setViewer] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
   useActivity('grammar', 'review');
   useEffect(() => { const id = setInterval(() => setTick((x) => x + 1), 30_000); return () => clearInterval(id); }, []);
@@ -72,7 +74,7 @@ export function ReviewPage() {
               </div>
               <div className="review-front jp">{card.front}</div>
               {card.type === 'audio' && card.ref.track && (
-                <audio controls src={bookAsset(card.ref.book, `a/${card.ref.track}.mp3`)} style={{ width: '100%' }} />
+                <audio controls src={bookAsset(card.ref.book, card.ref.file ?? `a/${card.ref.track}.mp3`)} style={{ width: '100%' }} />
               )}
               {shown ? (
                 <div className="stack" style={{ gap: 10 }}>
@@ -80,10 +82,12 @@ export function ReviewPage() {
                   {card.back && <div className="review-back jp">{card.back}</div>}
                   {card.example && <div className="jp muted">✎ {card.example}</div>}
                   {(card.type === 'mistake' || card.type === 'grammar') && card.ref.page && (
-                    <a href={pageUrl(card.ref.book, card.ref.page)} target="_blank" rel="noreferrer">
+                    <button className="review-page-btn" onClick={() => setViewer(card.ref.page!)} title={t('zoom.full')}>
                       <img className="review-page" src={pageUrl(card.ref.book, card.ref.page)} alt="" />
-                    </a>
+                    </button>
                   )}
+                  {viewer !== null && <ImageViewer src={pageUrl(card.ref.book, viewer)} label={t('unit.page', { n: viewer })} onClose={() => setViewer(null)}
+                    onPrev={() => setViewer(Math.max(1, viewer - 1))} onNext={() => setViewer(viewer + 1)} />}
                   <div className="grade-row">
                     {([1, 2, 3, 4] as Grade[]).map((g) => (
                       <button key={g} className={`btn grade g${g}`} onClick={() => grade(card.id, g)}>

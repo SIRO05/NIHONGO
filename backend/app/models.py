@@ -119,3 +119,23 @@ class SiteSetting(Base):
     key: Mapped[str] = mapped_column(String(60), primary_key=True)
     value: Mapped[str] = mapped_column(Text, default='null')
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class ImportedBook(Base):
+    """A textbook imported by a user from their own copy (PDF + audio). Files live in <data_dir>/books/<id>/,
+    the structure in book.json there; `meta` keeps a library summary. Visible to the owner, and to the
+    owner's classes when share == 'class'."""
+
+    __tablename__ = 'imported_books'
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)  # "my-3f9a1c2b"
+    owner_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    title: Mapped[str] = mapped_column(String(200), default='')
+    share: Mapped[str] = mapped_column(String(10), default='private')  # private | class
+    status: Mapped[str] = mapped_column(String(10), default='draft')  # draft | ready
+    meta: Mapped[str] = mapped_column(Text, default='{}')  # JSON summary for the library list
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    owner: Mapped[User] = relationship()

@@ -16,6 +16,9 @@ interface SettingsState {
   theme: Theme;
   autoplay: boolean; // play word audio when a card is flipped
   cardFront: 'word' | 'translation';
+  uiScale: number; // size of the page content: 0.85 … 1.5 (1 = 100 %)
+  timerSound: boolean; // lesson timer rings when the goal time is reached
+  timerRepeat: boolean; // …and reminds every minute after that
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -27,6 +30,9 @@ export const useSettings = create<SettingsState>()(
       theme: 'system',
       autoplay: false,
       cardFront: 'word',
+      uiScale: 1,
+      timerSound: true,
+      timerRepeat: false,
       set: (patch) => set(patch),
     }),
     { name: 'nihongo-settings', storage: createJSONStorage(() => safeStorage) },

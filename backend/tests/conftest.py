@@ -6,6 +6,8 @@ import pytest
 _tmp = tempfile.mkdtemp()
 os.environ['NIHONGO_DATABASE_URL'] = f'sqlite:///{_tmp}/test.db'
 os.environ['NIHONGO_SECRET_KEY'] = 'test-secret-key-long-enough-for-hs256-0123'
+os.environ['NIHONGO_DATA_DIR'] = f'{_tmp}/data'
+os.environ['NIHONGO_INBOX_DIR'] = f'{_tmp}/inbox'
 os.environ['NIHONGO_ADMIN_EMAIL'] = 'admin@example.com'
 os.environ['NIHONGO_ADMIN_PASSWORD'] = 'adminpass'
 

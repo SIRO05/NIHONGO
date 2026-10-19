@@ -17,7 +17,7 @@ jobs:
           python-version: '3.12'
       - name: Backend tests
         run: |
-          pip install -q -r backend/requirements.txt
+          pip install -q -r backend/requirements.txt -r backend/requirements-ai.txt
           cd backend && python -m pytest -q
       - uses: actions/setup-node@v4
         with:

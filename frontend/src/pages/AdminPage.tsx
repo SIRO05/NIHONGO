@@ -3,7 +3,8 @@ import { TimeReport } from '@/components/TimeReport';
 import { useActivity } from '@/hooks/studyTimer';
 import { Link } from 'react-router-dom';
 import { useT, type TKey } from '@/i18n';
-import { loadHidden, useLibrary } from '@/lib/books';
+import { loadHidden, useLibrary, type BookSummary } from '@/lib/books';
+import { deleteImport, myImports } from '@/lib/imports';
 import { api } from '@/lib/api';
 import { formatDuration } from '@/lib/format';
 import type { Overview, Role, User } from '@/lib/types';
@@ -102,6 +103,9 @@ function AdminBooks() {
       .then((h) => { setHidden(h); setMsg(t('admin.saved')); }, (e) => setMsg(e.message));
   };
   const steps = ['admin.add1', 'admin.add2', 'admin.add3', 'admin.add4', 'admin.add5'] as const;
+  const [imports, setImports] = useState<BookSummary[] | null>(null);
+  const loadImports = () => myImports(true).then(setImports, () => setImports([]));
+  useEffect(() => { void loadImports(); }, []);
   return (
     <div className="stack" style={{ gap: 20 }}>
       <div className="card stack" style={{ padding: 0 }}>
@@ -131,14 +135,42 @@ function AdminBooks() {
           </table>
         </div>
       </div>
-      <div className="card stack" style={{ gap: 10 }}>
-        <h3>➕ {t('admin.addTitle')}</h3>
+      <div className="card stack" style={{ padding: 0 }}>
+        <div className="row" style={{ padding: '16px 16px 0' }}>
+          <div className="stack" style={{ gap: 4 }}>
+            <h3>📥 {t('admin.imported')}</h3>
+            <p className="small muted" style={{ margin: 0 }}>{t('admin.importedHint')}</p>
+          </div>
+          <div className="spacer" />
+          <Link to="/import" className="btn primary sm">📥 {t('imp.import')}</Link>
+        </div>
+        {imports && imports.length === 0 ? <p className="small muted" style={{ padding: '0 16px 8px' }}>{t('admin.noImports')}</p> : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="table">
+              <thead><tr><th>{t('admin.book')}</th><th>{t('admin.owner')}</th><th>{t('admin.size')}</th><th /></tr></thead>
+              <tbody>
+                {(imports ?? []).map((b) => (
+                  <tr key={b.id}>
+                    <td><Link to={`/book/${b.id}`} className="jp"><b>{b.title || b.id}</b></Link>
+                      <div className="small muted">{b.level} · {t(`cat.${b.category ?? 'exam'}` as TKey)} · {b.status === 'ready' ? t('lib.units', { n: b.units }) : 'draft'}{b.share === 'class' ? ' · 🎓' : ''}</div></td>
+                    <td className="small">{b.owner?.name}</td>
+                    <td className="small">{b.sizeMb} MB</td>
+                    <td><button className="btn sm ghost danger" onClick={() => { if (confirm(t('imp.confirmDelete'))) deleteImport(b.id).then(loadImports); }}>{t('admin.delete')}</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+      <details className="card stack" style={{ gap: 10 }}>
+        <summary><b>➕ {t('admin.addTitle')}</b></summary>
         <ol className="stack" style={{ gap: 8, margin: 0, paddingLeft: 20 }}>
           {steps.map((k) => <li key={k}>{t(k)}</li>)}
         </ol>
         <pre className="code">{'backend/.venv/bin/python tools/books/build_books.py --only <book-id>'}</pre>
         <p className="small muted" style={{ margin: 0 }}>{t('admin.addNote')}</p>
-      </div>
+      </details>
     </div>
   );
 }

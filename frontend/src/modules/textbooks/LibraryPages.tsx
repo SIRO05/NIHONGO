@@ -3,7 +3,8 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { Loading } from '@/components/Loading';
 import { useActivity } from '@/hooks/studyTimer';
 import { useT, type TKey } from '@/i18n';
-import { bookAsset, CATEGORIES, LEVELS, SKILLS, sectionOf, useBook, useHiddenBooks, useLibrary, type BookSummary, type Skill } from '@/lib/books';
+import { patchImport } from '@/lib/imports';
+import { bookAsset, CATEGORIES, invalidateLibrary, LEVELS, SKILLS, sectionOf, useBook, useHiddenBooks, useLibrary, type BookSummary, type Skill } from '@/lib/books';
 import { useAuth } from '@/store/auth';
 import { useStudy, type LastVisit, type UnitState } from '@/store/studyState';
 
@@ -32,17 +33,30 @@ function BookCard({ b, hidden }: { b: BookSummary; hidden?: boolean }) {
         <div className="row" style={{ gap: 6 }}>
           <span className="chip">{b.level}{b.cefr ? ` · ${b.cefr}` : ''}</span>
           {b.free && <span className="chip good">{t('lib.free')}</span>}
+          <SourceChip b={b} />
           {hidden && <span className="chip bad">{t('lib.hidden')}</span>}
         </div>
         <h3 className="jp">{b.title}</h3>
-        <div className="small muted">{b.titleEn}</div>
-        <div className="small muted">{b.seriesTitle} · {b.publisher}</div>
+        {b.titleEn && <div className="small muted">{b.titleEn}</div>}
+        {(b.seriesTitle || b.publisher) && <div className="small muted">{[b.seriesTitle, b.publisher].filter(Boolean).join(' · ')}</div>}
         <div className="small">{t('lib.units', { n: b.units })}{b.tracks ? ` · ${t('lib.tracks', { n: b.tracks })}` : ''}</div>
         <div className="bar"><span className="known" style={{ width: `${(prog.done / Math.max(1, b.units)) * 100}%` }} /><span className="learning" style={{ width: `${(prog.doing / Math.max(1, b.units)) * 100}%` }} /></div>
         <div className="small muted">{t('book.progress', { done: prog.done, total: b.units })}</div>
       </div>
     </Link>
   );
+}
+
+function SourceChip({ b }: { b: { source?: string; mine?: boolean; owner?: { name: string } } }) {
+  const t = useT();
+  if (b.source !== 'import') return null;
+  return <span className="chip warn">{b.mine ? `📥 ${t('imp.mine')}` : `🎓 ${t('imp.fromTeacher', { name: b.owner?.name ?? '' })}`}</span>;
+}
+
+/** «Import a textbook» — shown in every library section. */
+function ImportButton() {
+  const t = useT();
+  return <Link to="/import" className="btn">📥 {t('imp.import')}</Link>;
 }
 
 /** Library index without the books an admin has hidden (admins still see them, marked). */
@@ -95,6 +109,7 @@ export function LibraryPage() {
           <p className="muted" style={{ margin: '6px 0 0' }}>{t(`skill.${skill}.desc` as TKey)}</p>
         </div>
         <div className="spacer" />
+        <ImportButton />
         <Link to="/method" className="btn">📘 {t('lib.method')}</Link>
         <Link to="/review" className="btn primary">🔁 {t('nav.review')}</Link>
       </div>
@@ -133,6 +148,7 @@ export function AllBooksPage() {
           <p className="muted" style={{ margin: '6px 0 0' }}>{t('lib.allDesc')}</p>
         </div>
         <div className="spacer" />
+        <ImportButton />
         <LevelTabs level={level} setLevel={setLevel} />
       </div>
       <ContinueNotice />
@@ -186,9 +202,11 @@ export function BookPage() {
           </div>
           <h1 className="jp">{b.title}</h1>
           <div className="muted">{b.titleEn}</div>
-          <div className="small muted">{t('book.series')}: {b.seriesTitle} · {b.publisher}</div>
+          {(b.seriesTitle || b.publisher) && <div className="small muted">{t('book.series')}: {[b.seriesTitle, b.publisher].filter(Boolean).join(' · ')}</div>}
+          {b.source === 'import' && <div className="row" style={{ gap: 6 }}><SourceChip b={b} /></div>}
           <div className="bar" style={{ maxWidth: 360 }}><span className="known" style={{ width: `${(done / Math.max(1, total)) * 100}%` }} /></div>
           <div className="small muted">{t('book.progress', { done, total })}</div>
+          {b.source === 'import' && b.mine && <ImportOwnerTools bookId={b.id} share={b.share} />}
         </div>
       </div>
       {b.groups.map((g, gi) => (
@@ -212,6 +230,27 @@ export function BookPage() {
           </div>
         </section>
       ))}
+    </div>
+  );
+}
+
+/** Owner of an imported book: edit the lessons, share with own classes (teachers). */
+function ImportOwnerTools({ bookId, share }: { bookId: string; share?: 'private' | 'class' }) {
+  const t = useT();
+  const role = useAuth((s) => s.user?.role);
+  const [shared, setShared] = useState(share === 'class');
+  return (
+    <div className="row" style={{ gap: 8 }}>
+      <Link to={`/import/edit/${bookId}`} className="btn sm">✏️ {t('imp.edit')}</Link>
+      {(role === 'teacher' || role === 'admin') && (
+        <label className="row small" style={{ gap: 6 }} title={t('imp.shareHint')}>
+          <input type="checkbox" checked={shared} onChange={(e) => {
+            const v = e.target.checked;
+            setShared(v);
+            patchImport(bookId, { share: v ? 'class' : 'private' }).then(invalidateLibrary, () => setShared(!v));
+          }} /> 🎓 {t('imp.share')}
+        </label>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { GuestHint } from '@/components/GuestHint';
+import { ImageViewer, usePinchZoom, ZoomControls } from '@/components/Zoom';
 import { Loading } from '@/components/Loading';
 import { useActivity } from '@/hooks/studyTimer';
 import { useT, type TKey } from '@/i18n';
@@ -30,13 +31,17 @@ export function UnitPage() {
   const [zoom, setZoom] = useState(1);
   const [page, setPage] = useState<number>(0);
   const [trackId, setTrackId] = useState<string | null>(null);
+  const [viewer, setViewer] = useState<number | null>(null); // page open full screen
+  const [sheet, setSheet] = useState(false); // phones: the tools panel is a bottom sheet
   const tab = (params.get('tab') as Tab) || (skill === 'listening' && unit?.tracks?.length ? 'audio' : 'method');
   const pagesRef = useRef<HTMLDivElement>(null);
+  usePinchZoom(pagesRef, zoom, setZoom);
 
   useEffect(() => {
     if (!unit) return;
     setPage(unit.pages[0]);
     setTrackId(unit.tracks?.[0]?.id ?? null);
+    setZoom(1);
     setState('last', { book: bookId, unit: unitId, skill, at: new Date().toISOString() });
     window.scrollTo(0, 0);
   }, [bookId, unitId, unit?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -74,8 +79,13 @@ export function UnitPage() {
     }
     document.querySelector(`[data-page="${p}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
-  const playTrack = (id: string) => { setTrackId(id); setParams({ skill, tab: 'audio' }, { replace: true }); };
-  const tabs: Tab[] = ['method', ...(unit.tracks?.length ? (['audio'] as Tab[]) : []), 'answers', 'cards', 'notes', ...(skill === 'reading' ? (['timer'] as Tab[]) : [])];
+  const playTrack = (id: string) => { setTrackId(id); setSheet(true); setParams({ skill, tab: 'audio' }, { replace: true }); };
+  const hasTimer = skill === 'reading' || b.category === 'exam';
+  const tabs: Tab[] = ['method', ...(unit.tracks?.length ? (['audio'] as Tab[]) : []), 'answers', 'cards', 'notes', ...(hasTimer ? (['timer'] as Tab[]) : [])];
+  const openTab = (k: Tab) => {
+    setSheet(!(k === tab && sheet));
+    setParams({ skill, tab: k }, { replace: true });
+  };
 
   return (
     <div className="stack" style={{ gap: 16 }}>
@@ -112,18 +122,16 @@ export function UnitPage() {
           <div className="pages-toolbar row">
             <span className="small muted">{t('unit.page', { n: page })}</span>
             <div className="spacer" />
-            <span className="small muted">{t('unit.zoom')}</span>
-            {[0.75, 1, 1.35].map((z) => (
-              <button key={z} className={`btn sm ${zoom === z ? 'primary' : ''}`} onClick={() => setZoom(z)}>{Math.round(z * 100)}%</button>
-            ))}
+            <ZoomControls zoom={zoom} setZoom={setZoom} onFull={() => setViewer(page)} />
           </div>
-          <div className="pages" ref={pagesRef} style={{ ['--page-w' as string]: `${zoom * 100}%` }}>
+          <div className="pages" ref={pagesRef} style={{ ['--zoom' as string]: zoom }} title={t('zoom.hint')}>
             {pages.map((p) => (
               <div key={p} className="page-wrap" data-page={p}>
-                <img src={pageUrl(b.id, p)} alt={t('unit.page', { n: p })} loading="lazy"
+                <img src={pageUrl(b.id, p)} alt={t('unit.page', { n: p })} loading="lazy" onDoubleClick={() => setViewer(p)}
                   style={{ aspectRatio: `1 / ${b.pageRatio ?? 1.414}` }} />
                 <div className="page-foot">
                   <span className="small muted">{p}</span>
+                  <button className="btn sm ghost icon" title={t('zoom.full')} aria-label={t('zoom.full')} onClick={() => setViewer(p)}>🔍</button>
                   {(tracksByPage.get(p) ?? []).map((tr) => (
                     <button key={tr.id} className={`audio-btn ${track?.id === tr.id && tab === 'audio' ? 'playing' : ''}`} onClick={() => playTrack(tr.id)}>
                       ▶ {tr.id} · {t(`kind.${tr.kind}` as TKey)}
@@ -135,16 +143,18 @@ export function UnitPage() {
           </div>
         </div>
 
-        <aside className="side-col">
+        <aside className={`side-col ${sheet ? 'sheet-open' : ''}`} aria-label={t('unit.tools')}>
           <div className="card side-card">
+            <div className="sheet-handle" onClick={() => setSheet((x) => !x)}><span /></div>
             <div className="tabs side-tabs">
               {tabs.map((k) => (
-                <button key={k} className={tab === k ? 'active' : ''} onClick={() => setParams({ skill, tab: k }, { replace: true })}>{t(`unit.tab.${k}` as TKey)}</button>
+                <button key={k} className={tab === k ? 'active' : ''} onClick={() => openTab(k)}>{t(`unit.tab.${k}` as TKey)}</button>
               ))}
             </div>
             <div className="side-body">
-              {tab === 'method' && <MethodSteps book={b} unit={unit} skill={skill} />}
-              {tab === 'audio' && (unit.tracks?.length && track ? (
+              {tab === 'method' && <MethodSteps book={b} unit={unit} skill={skill} onOpenPage={(p) => { setSheet(false); openPage(p); }} />}
+              {/* audio and timer stay mounted on other tabs: the recording keeps playing, the timer keeps counting */}
+              <div hidden={tab !== 'audio'}>{unit.tracks?.length && track ? (
                 <div className="stack" style={{ gap: 12 }}>
                   <select className="select jp" value={track.id} onChange={(e) => setTrackId(e.target.value)}>
                     {unit.tracks.map((tr) => (
@@ -154,18 +164,24 @@ export function UnitPage() {
                   {track.page && <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => openPage(track.page!)}>📄 {t('unit.page', { n: track.page })}</button>}
                   <AudioPlayer bookId={b.id} track={track} onOpenPage={openPage} onAddCard={() => addCard({
                     id: `audio-${b.id}-${track.id}`, type: 'audio', front: `🎧 ${b.title} · ${track.id}`,
-                    back: track.script ?? '', ref: { book: b.id, unit: unit.id, page: track.page ?? unit.pages[0], track: track.id, skill: 'listening' },
+                    back: track.script ?? '', ref: { book: b.id, unit: unit.id, page: track.page ?? unit.pages[0], track: track.id, file: track.file, skill: 'listening' },
                   })} />
                 </div>
-              ) : <p className="muted">{t('unit.noAudio')}</p>)}
+              ) : <p className="muted">{t('unit.noAudio')}</p>}</div>
               {tab === 'answers' && <AnswerSheet book={b} unit={unit} onOpenPage={openPage} />}
               {tab === 'cards' && <CardsPanel book={b} unit={unit} skill={skill} page={page} />}
               {tab === 'notes' && <NotesPanel book={b} unit={unit} />}
-              {tab === 'timer' && <ReadingTimer book={b} unit={unit} />}
+              {hasTimer && <div hidden={tab !== 'timer'}><ReadingTimer book={b} unit={unit} /></div>}
             </div>
           </div>
         </aside>
       </div>
+
+      {viewer !== null && (
+        <ImageViewer src={pageUrl(b.id, viewer)} label={t('unit.page', { n: viewer })} onClose={() => setViewer(null)}
+          onPrev={viewer > 1 ? () => setViewer(viewer - 1) : undefined}
+          onNext={viewer < (b.pageCount ?? unit.pages[1]) ? () => setViewer(viewer + 1) : undefined} />
+      )}
 
       <div className="row">
         {prev ? <button className="btn" onClick={() => nav(`/book/${b.id}/${prev.id}?skill=${skill}`)}>← {t('unit.prev')}</button> : <span />}

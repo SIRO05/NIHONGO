@@ -4,6 +4,7 @@ import { useT, type TKey } from '@/i18n';
 import type { Lang, TransLang } from '@/lib/types';
 import { useAuth } from '@/store/auth';
 import { useSettings } from '@/store/settings';
+import { ZoomControls } from './Zoom';
 
 const UI_LANGS: Lang[] = ['ja', 'en', 'ru', 'uz'];
 const TR_LANGS: TransLang[] = ['en', 'ru', 'uz'];
@@ -32,11 +33,19 @@ export function LangControls({ vertical = false }: { vertical?: boolean }) {
   if (!vertical) return <div className="row" style={{ gap: 6 }}>{ui}{tr}</div>;
   return (
     <div className="stack" style={{ gap: 10 }}>
+      <div className="stack small" style={{ gap: 4 }}>{t('settings.uiScale')}<UiScale /></div>
       <label className="stack small" style={{ gap: 4 }}>{t('settings.uiLang')}{ui}</label>
       <label className="stack small" style={{ gap: 4 }}>{t('settings.transLang')}{tr}
         <span className="muted" style={{ fontSize: 12 }}>{t('settings.transHint')}</span></label>
     </div>
   );
+}
+
+/** Size of the page content (text, cards, tables) — 100 % by default, like the zoom of a picture. */
+function UiScale() {
+  const uiScale = useSettings((s) => s.uiScale);
+  const set = useSettings((s) => s.set);
+  return <ZoomControls zoom={uiScale} setZoom={(z) => set({ uiScale: Math.min(1.5, Math.max(0.75, z)) })} min={0.75} max={1.5} />;
 }
 
 /** Button with a small dropdown panel; closes on outside click, Escape or navigation. */
@@ -65,7 +74,7 @@ export function Layout() {
   const t = useT();
   const user = useAuth((s) => s.user);
   const logout = useAuth((s) => s.logout);
-  const { theme, uiLang, transLang, set } = useSettings();
+  const { theme, uiLang, transLang, uiScale, set } = useSettings();
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const loc = useLocation();
@@ -108,6 +117,7 @@ export function Layout() {
     else document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
   useEffect(() => { document.documentElement.lang = uiLang; }, [uiLang]);
+  useEffect(() => { document.documentElement.style.setProperty('--ui-zoom', String(uiScale || 1)); }, [uiScale]);
 
   const links = NAV.map(([to, key]) => <NavLink key={to} to={to}>{t(key)}</NavLink>);
   return (
@@ -136,6 +146,7 @@ export function Layout() {
                   <div className="dropdown-head"><b>{user.name}</b><span className="small muted">{user.email} · {t(`role.${user.role}` as TKey)}</span></div>
                   <Link className="dropdown-item" to="/profile">👤 {t('nav.profile')}</Link>
                   <Link className="dropdown-item" to="/stats">⏱ {t('nav.stats')}</Link>
+                  <Link className="dropdown-item" to="/import">📥 {t('imp.import')}</Link>
                   {(user.role === 'teacher' || user.role === 'admin') && <Link className="dropdown-item" to="/teacher">🎓 {t('nav.teacher')}</Link>}
                   {user.role === 'admin' && <Link className="dropdown-item" to="/admin">🛠 {t('nav.admin')}</Link>}
                   <button className="dropdown-item" onClick={logout}>↩ {t('nav.logout')}</button>

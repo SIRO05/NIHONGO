@@ -26,6 +26,19 @@ const ru: GuideSection[] = [
     '«Ответы» — лист ответов. В тестах JLPT ответы проверяются автоматически; в остальных книгах сверяйтесь со страницами ответов и отмечайте ✓/✗. Ошибки сами становятся карточками для повторения.',
     '«Карточки» — свои карточки (фраза, конструкция) и конструкции урока одной кнопкой. «Заметки» — личные заметки к уроку. «Таймер» (в чтении) — чтение на время, как на экзамене.',
   ] },
+  { icon: '🔍', title: 'Масштаб и таймер', items: [
+    'Страницы книги открываются в масштабе 100% (по ширине). Кнопки − / ＋ меняют масштаб от 50% до 300%; на телефоне — щипок двумя пальцами, на компьютере — Ctrl + колесо мыши. Нажатие на «100%» возвращает исходный размер.',
+    '🔍 или двойное нажатие на страницу — открыть её на весь экран: увеличение до 6×, перетаскивание пальцем, стрелки ← → для соседних страниц.',
+    'Размер всего интерфейса (текст, карточки, таблицы) меняется в меню 🌐 → «Размер интерфейса».',
+    '«Таймер» (в чтении и тестах): задайте цель в минутах и нажмите «Старт». Когда время выйдет, прозвучит сигнал (и вибрация на телефоне), а таймер продолжит считать и покажет перерасход: «Потрачено 12:30 из 10:00 (125%)». «Завершить» сохраняет попытку в истории урока.',
+    'На телефоне вкладки урока — внизу экрана: нажмите вкладку, чтобы открыть панель, и ещё раз — чтобы свернуть. Аудио и таймер продолжают работать, пока панель свёрнута.',
+  ] },
+  { icon: '📥', title: 'Свои учебники (импорт)', items: [
+    'Меню 👤 → «Импорт учебника» (или кнопка в библиотеке). Выберите PDF учебника и аудио (MP3, M4A, WAV или ZIP) — можно целую папку.',
+    'Сайт сам читает книгу: закладки PDF, заголовки уроков (第1課, 1日目, Unit 1…), страницы ответов и скриптов, предисловие с рекомендациями авторов, и раскладывает аудио по урокам. Если админ подключил Claude AI, анализ ещё точнее (особенно для сканов).',
+    'Проверьте уроки (кнопка 👁 показывает страницу), поправьте при необходимости и нажмите «Сохранить» — появятся уроки со всеми инструментами.',
+    'Импортируйте только книги, которые у вас есть. Книга хранится только на устройстве, где запущен сайт, видна только вам и доступна только в локальной сети (Wi-Fi). Учитель может показать свою книгу своим классам.',
+  ], link: ['/import', 'Импортировать учебник'] },
   { icon: '🔁', title: 'Повторение (FSRS)', items: [
     'Все ваши карточки (ошибки, конструкции, аудио) повторяются по алгоритму FSRS — он сам решает, когда показать карточку снова.',
     'Сначала вспомните ответ, затем откройте (Пробел) и оцените: 1 — снова, 2 — трудно, 3 — хорошо, 4 — легко.',
@@ -69,6 +82,19 @@ const en: GuideSection[] = [
     '“Answers” — answer sheet. JLPT tests are checked automatically; for other books compare with the answer pages and mark ✓/✗. Mistakes become review cards.',
     '“Cards” — your own cards and the lesson’s grammar points in one click. “Notes” — personal notes. “Timer” (reading) — timed reading as in the exam.',
   ] },
+  { icon: '🔍', title: 'Zoom and timer', items: [
+    'Book pages open at 100% (fit width). − / ＋ change the size from 50% to 300%; pinch on a phone, Ctrl + mouse wheel on a computer. Tap “100%” to go back.',
+    '🔍 or a double tap on a page opens it full screen: zoom up to 6×, drag with a finger, ← → for the next pages.',
+    'The size of the whole interface (text, cards, tables) is in the 🌐 menu → “Interface size”.',
+    '“Timer” (reading and tests): set a goal in minutes and press “Start”. When the time is up it rings (and vibrates on phones) and keeps counting, showing the overtime: “Spent 12:30 of 10:00 (125%)”. “Finish” saves the attempt in the lesson history.',
+    'On phones the lesson tabs are at the bottom: tap a tab to open the panel, tap again to fold it. Audio and the timer keep running while it is folded.',
+  ] },
+  { icon: '📥', title: 'Your own textbooks (import)', items: [
+    'Menu 👤 → “Import a textbook” (or the button in the library). Choose the textbook PDF and its audio (MP3, M4A, WAV or ZIP) — a whole folder works too.',
+    'The site reads the book itself: PDF bookmarks, lesson headings (第1課, 1日目, Unit 1…), answer and transcript pages, the preface with the authors’ advice, and puts the audio into lessons. With Claude AI enabled by the admin the analysis is even more precise (especially for scans).',
+    'Check the lessons (👁 shows the page), correct them if needed and press “Save” — the lessons appear with all the tools.',
+    'Import only books you own. The book stays on the device that runs the site, is visible only to you and only in the local network (Wi-Fi). A teacher can show their book to their classes.',
+  ], link: ['/import', 'Import a textbook'] },
   { icon: '🔁', title: 'Review (FSRS)', items: [
     'All your cards (mistakes, grammar points, audio) are scheduled by FSRS — it decides when to show a card again.',
     'Recall the answer first, then reveal it (Space) and grade: 1 again, 2 hard, 3 good, 4 easy.',
@@ -112,6 +138,19 @@ const uz: GuideSection[] = [
     '«Javoblar» — JLPT testlari avtomatik tekshiriladi; boshqa kitoblarda javob sahifalari bilan solishtirib ✓/✗ belgilang. Xatolar kartochkaga aylanadi.',
     '«Kartochkalar», «Eslatmalar», «Taymer» (o‘qishda vaqtga o‘qish).',
   ] },
+  { icon: '🔍', title: 'Masshtab va taymer', items: [
+    'Kitob sahifalari 100% (kenglik bo‘yicha) ochiladi. − / ＋ o‘lchamni 50% dan 300% gacha o‘zgartiradi; telefonda ikki barmoq bilan, kompyuterda Ctrl + g‘ildirak. «100%» — asl o‘lcham.',
+    '🔍 yoki sahifaga ikki marta bosish — to‘liq ekran: 6× gacha kattalashtirish, barmoq bilan surish, ← → qo‘shni sahifalar.',
+    'Butun interfeys o‘lchami 🌐 menyusida → «Interfeys o‘lchami».',
+    '«Taymer» (o‘qish va testlarda): maqsadni daqiqada kiriting va «Start»ni bosing. Vaqt tugaganda signal chalinadi (telefonda tebranish), taymer hisoblashda davom etadi va ortiqcha vaqtni ko‘rsatadi: «10:00 dan 12:30 sarflandi (125%)». «Yakunlash» urinishni saqlaydi.',
+    'Telefonda dars yorliqlari pastda: panelni ochish uchun yorliqni bosing, yopish uchun yana bosing. Audio va taymer yopiq panelda ham ishlaydi.',
+  ] },
+  { icon: '📥', title: 'O‘z darsliklaringiz (import)', items: [
+    'Menyu 👤 → «Darslikni import qilish». Darslik PDF faylini va audiosini (MP3, M4A, WAV yoki ZIP) tanlang — butun papka ham bo‘ladi.',
+    'Sayt kitobni o‘zi o‘qiydi: PDF xatcho‘plari, dars sarlavhalari (第1課, 1日目, Unit 1…), javob va skript sahifalari, mualliflar tavsiyalari, audioni darslarga joylaydi. Admin Claude AI’ni ulagan bo‘lsa, tahlil yanada aniqroq.',
+    'Darslarni tekshiring (👁 sahifani ko‘rsatadi), kerak bo‘lsa tuzating va «Saqlash»ni bosing.',
+    'Faqat o‘zingizda bor kitoblarni import qiling. Kitob faqat sayt ishlayotgan qurilmada saqlanadi, faqat sizga va faqat lokal tarmoqda (Wi-Fi) ko‘rinadi. O‘qituvchi kitobini sinflariga ko‘rsatishi mumkin.',
+  ], link: ['/import', 'Darslikni import qilish'] },
   { icon: '🔁', title: 'Takrorlash (FSRS)', items: [
     'Barcha kartochkalar FSRS algoritmi bo‘yicha takrorlanadi.',
     'Avval javobni eslang, keyin oching (Probel) va baholang: 1 — qayta, 2 — qiyin, 3 — yaxshi, 4 — oson.',
@@ -155,6 +194,19 @@ const ja: GuideSection[] = [
     '「解答」— JLPT は自動採点。その他の本は解答ページと照らし合わせて ✓/✗。間違いは復習カードになります。',
     '「カード」「メモ」「タイマー」（読解の時間計測）。',
   ] },
+  { icon: '🔍', title: '拡大とタイマー', items: [
+    '本のページは100%（幅に合わせる）で開きます。− / ＋ で50%〜300%に変更。スマホはピンチ、PCは Ctrl + ホイール。「100%」で元に戻ります。',
+    '🔍 またはページをダブルタップで全画面表示：最大6倍、指でドラッグ、← → で前後のページ。',
+    '画面全体の大きさは 🌐 メニュー →「表示サイズ」で変えられます。',
+    '「タイマー」（読解・テスト）：目標の分数を入れて「スタート」。時間になると音（スマホは振動）で知らせ、そのまま計り続けて超過時間を表示します（例：「10:00 中 12:30（125%）」）。「終了」で記録を保存します。',
+    'スマホでは課のタブは画面の下にあります。タブを押すとパネルが開き、もう一度押すと閉じます。閉じても音声とタイマーは動き続けます。',
+  ] },
+  { icon: '📥', title: '自分の教科書（インポート）', items: [
+    'メニュー 👤 →「教科書をインポート」。教科書のPDFと音声（MP3・M4A・WAV・ZIP）を選びます。フォルダごとでもOK。',
+    'サイトが本を自動で読み取ります：PDFのしおり、課の見出し（第1課・1日目・Unit 1…）、解答・スクリプトのページ、まえがきの学習法、音声の課への割り当て。管理者がClaude AIを設定していれば、さらに正確です（特にスキャン本）。',
+    '課を確認し（👁 でページ表示）、必要なら直して「保存」を押すと、すべてのツール付きの課ができます。',
+    '自分が持っている本だけをインポートしてください。本はサイトを動かしている端末にのみ保存され、本人だけが、ローカルネットワーク（Wi-Fi）内でのみ見られます。先生は自分のクラスに公開できます。',
+  ], link: ['/import', '教科書をインポート'] },
   { icon: '🔁', title: '復習（FSRS）', items: [
     'すべてのカードは FSRS で次の復習日が決まります。',
     'まず答えを思い出し、スペースで確認して評価：1 もう一度、2 難しい、3 良い、4 簡単。',

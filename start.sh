@@ -19,7 +19,11 @@ trap 'kill $BACK 2>/dev/null' EXIT INT TERM
 echo
 echo "  Site:  http://localhost:5173    (stop: Ctrl+C)"
 if [ "$HOST" = 0.0.0.0 ]; then
-  for ip in $(hostname -I 2>/dev/null); do
+  IPS=$(hostname -I 2>/dev/null || true)
+  # Termux / Android and macOS have no `hostname -I`
+  [ -z "$IPS" ] && IPS=$(ip -4 -o addr show 2>/dev/null | awk '{print $4}' | cut -d/ -f1)
+  [ -z "$IPS" ] && IPS=$(ifconfig 2>/dev/null | awk '/inet /{print $2}' | sed 's/addr://')
+  for ip in $IPS; do
     case "$ip" in 192.168.*|10.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) [ "${ip#172.1[78].}" = "$ip" ] && echo "  Other devices in your network:  http://$ip:5173";; esac
   done
 fi

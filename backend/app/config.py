@@ -22,6 +22,18 @@ class Settings(BaseSettings):
     # A heartbeat may credit at most this many seconds.
     max_heartbeat_seconds: int = 60
 
+    # Imported textbooks (each user imports their own copy of a book; see routers/imports.py).
+    # They are stored on this machine only and, by default, served only to the local network (Wi-Fi / LAN).
+    data_dir: Path = BACKEND_DIR / 'data'
+    imports_local_only: bool = True
+    imports_quota_mb: int = 4000  # per user
+    # A folder where an admin/teacher can simply drop PDF/audio files (shown in the import wizard).
+    inbox_dir: Path = BACKEND_DIR.parent.parent / 'books' / 'inbox'
+    # Optional Claude analysis of imported books (otherwise only the built-in offline analyzer is used).
+    # ANTHROPIC_API_KEY in the environment works too.
+    anthropic_api_key: str | None = None
+    ai_model: str = 'claude-opus-5-5'
+
     @field_validator('database_url')
     @classmethod
     def _sqlite_relative_to_backend(cls, v: str) -> str:

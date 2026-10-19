@@ -18,8 +18,11 @@ export interface UnitState {
   answers: Record<string, AnswerRow>;
   notes: string;
   readSeconds: number;
+  timerGoal?: number; // minutes, the last goal set in this lesson
+  timerLog?: TimerRun[]; // last attempts with the lesson timer
   updatedAt: string;
 }
+export interface TimerRun { goal: number; spent: number; at: string } // seconds
 export type CardType = 'grammar' | 'sentence' | 'mistake' | 'audio';
 export interface Card {
   id: string;
@@ -27,7 +30,7 @@ export interface Card {
   front: string;
   back: string;
   example?: string;
-  ref: { book: string; unit: string; page?: number; track?: string; skill?: Skill };
+  ref: { book: string; unit: string; page?: number; track?: string; file?: string; skill?: Skill };
   sched: Schedule;
   created: number;
   updatedAt: string;

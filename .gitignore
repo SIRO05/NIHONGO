@@ -8,6 +8,7 @@ backend/.venv/
 backend/.env
 *.db
 backend/backups/
+backend/data/
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -22,3 +23,5 @@ frontend/dist/
 *.tsbuildinfo
 
 .vscode
+# archive of content-src (copyrighted data) — never commit
+content-src.zip

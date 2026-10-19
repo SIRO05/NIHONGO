@@ -10,5 +10,7 @@ export default defineConfig({
   // so `NIHONGO_SKIP_CONTENT=1 npm run build` does not copy it into dist/.
   build: { copyPublicDir: process.env.NIHONGO_SKIP_CONTENT !== '1' },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  server: { proxy: { '/api': 'http://127.0.0.1:8000' } },
+  // xfwd: the backend sees the real address of a phone/PC in the LAN (imported books are served only to the local network)
+  server: { proxy: { '/api': { target: 'http://127.0.0.1:8000', xfwd: true } } },
+  preview: { proxy: { '/api': { target: 'http://127.0.0.1:8000', xfwd: true } } },
 });

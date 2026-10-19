@@ -9,15 +9,19 @@ import studyEn, { type StudyDict } from './locales/study.en';
 import studyJa from './locales/study.ja';
 import studyRu from './locales/study.ru';
 import studyUz from './locales/study.uz';
+import importEn, { type ImportDict } from './locales/import.en';
+import importJa from './locales/import.ja';
+import importRu from './locales/import.ru';
+import importUz from './locales/import.uz';
 
-export type TKey = BaseKey | keyof StudyDict;
+export type TKey = BaseKey | keyof StudyDict | keyof ImportDict;
 type Dict = Record<TKey, string>;
-const en: Dict = { ...baseEn, ...studyEn };
+const en: Dict = { ...baseEn, ...studyEn, ...importEn };
 const dicts: Record<Lang, Dict> = {
   en,
-  ja: { ...baseJa, ...studyJa },
-  ru: { ...baseRu, ...studyRu },
-  uz: { ...baseUz, ...studyUz },
+  ja: { ...baseJa, ...studyJa, ...importJa },
+  ru: { ...baseRu, ...studyRu, ...importRu },
+  uz: { ...baseUz, ...studyUz, ...importUz },
 };
 
 export function translate(lang: Lang, key: TKey, vars?: Record<string, string | number>): string {

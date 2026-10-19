@@ -1,0 +1,2 @@
+# Optional: Claude analysis of imported textbooks (set NIHONGO_ANTHROPIC_API_KEY in backend/.env)
+anthropic==1.15.0

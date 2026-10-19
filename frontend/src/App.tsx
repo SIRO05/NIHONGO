@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from '@/components/Layout';
 import { RequireRole } from '@/components/RequireRole';
@@ -17,6 +17,11 @@ import { AllBooksPage, BookPage, LibraryPage } from '@/modules/textbooks/Library
 import { MethodPage, ReviewPage } from '@/modules/textbooks/ReviewPage';
 import { UnitPage } from '@/modules/textbooks/UnitPage';
 import { useAuth } from '@/store/auth';
+import { Loading } from '@/components/Loading';
+
+// the importer brings pdf.js (~1 MB) — loaded only when someone opens it
+const ImportPage = lazy(() => import('@/modules/importer/ImportPage').then((m) => ({ default: m.ImportPage })));
+const EditImportPage = lazy(() => import('@/modules/importer/ImportPage').then((m) => ({ default: m.EditImportPage })));
 
 export default function App() {
   const refresh = useAuth((s) => s.refresh);
@@ -43,6 +48,8 @@ export default function App() {
             <Route path="library" element={<AllBooksPage />} />
             <Route path="book/:bookId" element={<BookPage />} />
             <Route path="book/:bookId/:unitId" element={<UnitPage />} />
+            <Route path="import" element={<Suspense fallback={<Loading />}><ImportPage /></Suspense>} />
+            <Route path="import/edit/:bookId" element={<Suspense fallback={<Loading />}><EditImportPage /></Suspense>} />
             <Route path="review" element={<ReviewPage />} />
             <Route path="method" element={<MethodPage />} />
             <Route path="sources" element={<SourcesPage />} />

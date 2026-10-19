@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { api, API_BASE, getToken } from './api';
 
 /** Textbook library (grammar / reading / listening). Built by tools/books/build_books.py. */
 export type Skill = 'grammar' | 'reading' | 'listening';
@@ -39,7 +39,26 @@ export interface Unit {
 
 export interface BookGroup { title: string; units: Unit[] }
 
-export interface BookSummary {
+/** The authors' own recommendations, found by the importer in the preface (はじめに / 本書の使い方). */
+export interface BookGuide {
+  pages?: [number, number]; // pages of the preface / "how to use this book"
+  tips?: string[]; // sentences from those pages (offline analyzer)
+  summary?: string; // AI: how the authors intend the book to be used
+  steps?: string[]; // AI: a routine for one lesson
+  schedule?: string;
+}
+
+/** Imported books (see lib/imports.ts) carry who owns them and who can see them. */
+export interface ImportInfo {
+  source?: 'import';
+  status?: 'draft' | 'ready';
+  share?: 'private' | 'class';
+  mine?: boolean;
+  owner?: { id: number; name: string };
+  sizeMb?: number;
+}
+
+export interface BookSummary extends ImportInfo {
   id: string;
   series: string;
   seriesTitle: string;
@@ -57,33 +76,58 @@ export interface BookSummary {
   cover: string | null;
 }
 
-export interface Book extends Omit<BookSummary, 'units' | 'tracks' | 'cover'> {
+export interface Book extends Omit<BookSummary, 'units' | 'tracks' | 'cover' | 'sizeMb'> {
   pageCount?: number;
+  guide?: BookGuide;
   pageRatio?: number;
   answerPages?: [number, number];
   groups: BookGroup[];
 }
 
 const BASE = import.meta.env.BASE_URL + 'content/books/';
-export const bookAsset = (bookId: string, path: string) => `${BASE}${bookId}/${path}`;
+/** Imported books have ids "my-…" and are served by the API (only to their owner / class, only in the local network). */
+export const isImported = (bookId: string) => bookId.startsWith('my-');
+export const bookAsset = (bookId: string, path: string) =>
+  isImported(bookId) ? `${API_BASE}/imports/${bookId}/files/${path}` : `${BASE}${bookId}/${path}`;
 export const pageUrl = (bookId: string, page: number) => bookAsset(bookId, `p/${String(page).padStart(4, '0')}.webp`);
 
 let indexPromise: Promise<BookSummary[]> | null = null;
-const bookPromises: Record<string, Promise<Book>> = {};
+let indexToken: string | null | undefined;
+let bookPromises: Record<string, Promise<Book>> = {};
 
+/** Forget cached lists/books (after an import, an edit, or when the signed-in user changes). */
+export function invalidateLibrary() {
+  indexPromise = null;
+  bookPromises = {};
+}
+
+/** Shared library (free books built by tools/books/build_books.py) + the books this user imported or got from a teacher. */
 export function loadLibrary(): Promise<BookSummary[]> {
-  indexPromise ??= fetch(BASE + 'index.json').then((r) => {
-    if (!r.ok) throw new Error('library missing');
-    return r.json().then((d) => d.books as BookSummary[]);
-  });
+  if (indexToken !== getToken()) { invalidateLibrary(); indexToken = getToken(); }
+  indexPromise ??= (async () => {
+    const [shared, mine] = await Promise.allSettled([
+      fetch(BASE + 'index.json').then((r) => {
+        if (!r.ok) throw new Error('library missing');
+        return r.json().then((d) => d.books as BookSummary[]);
+      }),
+      getToken() ? api<BookSummary[]>('/imports') : Promise.resolve([]),
+    ]);
+    if (shared.status === 'rejected' && mine.status === 'rejected') throw new Error('library missing');
+    const imported = mine.status === 'fulfilled' ? mine.value.filter((b) => b.status === 'ready') : [];
+    return [...imported, ...(shared.status === 'fulfilled' ? shared.value : [])];
+  })();
+  indexPromise.catch(() => { indexPromise = null; });
   return indexPromise;
 }
 
 export function loadBook(id: string): Promise<Book> {
-  bookPromises[id] ??= fetch(BASE + `${id}/book.json`).then((r) => {
-    if (!r.ok) throw new Error('book missing');
-    return r.json();
-  });
+  bookPromises[id] ??= isImported(id)
+    ? api<Book>(`/imports/${id}/book.json`)
+    : fetch(BASE + `${id}/book.json`).then((r) => {
+      if (!r.ok) throw new Error('book missing');
+      return r.json();
+    });
+  bookPromises[id].catch(() => { delete bookPromises[id]; });
   return bookPromises[id];
 }
 
