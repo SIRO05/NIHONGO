@@ -108,7 +108,7 @@ const uz: Dict = {
   'stats.quizzes': "Topshirilgan testlar",
   'stats.accuracy': 'Aniqlik',
   'stats.empty': "Hozircha o'qish vaqti qayd etilmagan.",
-  'activity.kanji_cards': 'Kanji kartochkalari',
+  'activity.kanji_cards': 'So‘z kartochkalari',
   'activity.kanji_list': "So'zlar ro'yxati",
   'activity.quiz': 'Testlar',
   'activity.listening': 'Tinglab tushunish',

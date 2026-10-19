@@ -106,7 +106,7 @@ const en = {
   'stats.quizzes': 'Quizzes taken',
   'stats.accuracy': 'Accuracy',
   'stats.empty': 'No study time recorded yet.',
-  'activity.kanji_cards': 'Kanji cards',
+  'activity.kanji_cards': 'Word cards',
   'activity.kanji_list': 'Word lists',
   'activity.quiz': 'Quizzes',
   'activity.listening': 'Listening',

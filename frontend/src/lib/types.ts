@@ -18,7 +18,8 @@ export interface Word {
   hasKanji: boolean;
   tr: Record<TransLang, string>;
   ex: Record<'ja' | TransLang, string> & { kana?: string }; // kana: the example in kana, read exactly by the device voice
-  audio: { word: string; example: string }; // '' = no recording, the device voice reads it
+  // '' = no file, the device voice reads it; audio/tts/… = Open JTalk (tools/build_tts.py); exampleApprox = read from kanji, unverified
+  audio: { word: string; example: string; exampleApprox?: boolean };
   hl?: string; // how the word is written inside the example (conjugated form), for highlighting
   fb?: string[]; // texts shown in another language: "tr.uz:ru" = no Uzbek translation, Russian shown
   src?: { jmdict: number; tatoeba?: number };

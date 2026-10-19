@@ -40,7 +40,7 @@ export function ImportPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [inbox, setInbox] = useState<InboxFile[]>([]);
   const [owned, setOwned] = useState(false);
-  const [useAI, setUseAI] = useState(true);
+  const [useAI, setUseAI] = useState(false); // opt-in: nothing is sent to Anthropic unless the user ticks it
   const [step, setStep] = useState<Step>('pick');
   const [log, setLog] = useState<string[]>([]);
   const [progress, setProgress] = useState<[number, number]>([0, 0]);

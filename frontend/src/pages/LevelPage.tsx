@@ -3,7 +3,7 @@ import { Loading } from '@/components/Loading';
 import { ProgressBar } from '@/components/ProgressBar';
 import { useActivity } from '@/hooks/studyTimer';
 import { useMyStats } from '@/hooks/useMyStats';
-import { useLocal, useT } from '@/i18n';
+import { useLocal, useMeaningLocal, useT } from '@/i18n';
 import { idPrefix, useLevels } from '@/lib/content';
 import { formatDuration } from '@/lib/format';
 import type { Level, LevelId } from '@/lib/types';
@@ -16,6 +16,7 @@ export function LevelPage() {
   const { id } = useParams<{ id: LevelId }>();
   const t = useT();
   const L = useLocal();
+  const M = useMeaningLocal();
   const levels = useLevels();
   const items = useProgress((s) => s.items);
   const stats = useMyStats();
@@ -51,7 +52,7 @@ export function LevelPage() {
                   <div className="row"><span className="num">SECTION {s.n}</span><div className="spacer" />
                     <span className="small muted">№{s.range[0]}–{s.range[1]}</span></div>
                   <div className="ja">{s.title.ja}</div>
-                  <div className="small muted">{L(s.title) !== s.title.ja ? L(s.title) : s.title.en}</div>
+                  <div className="small muted">{M(s.title)}</div>
                   <ProgressBar known={p.known} learning={p.learning} total={p.total} />
                   <div className="row small muted">
                     <span>{t('level.progress', { known: p.known, total: p.total })}</span>

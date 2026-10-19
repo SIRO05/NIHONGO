@@ -108,7 +108,7 @@ const ja: Dict = {
   'stats.quizzes': '受けたクイズ',
   'stats.accuracy': '正答率',
   'stats.empty': 'まだ学習時間の記録がありません。',
-  'activity.kanji_cards': '漢字カード',
+  'activity.kanji_cards': '単語カード',
   'activity.kanji_list': '単語リスト',
   'activity.quiz': 'クイズ',
   'activity.listening': '聴解',

@@ -45,3 +45,9 @@ export function useLocal() {
   return useCallback((t: LocalText) => t[lang] || t.ja, [lang]);
 }
 
+
+/** Pick the translation-language version of a text made of word meanings (section titles of the vocabulary). */
+export function useMeaningLocal() {
+  const lang = useSettings((s) => s.transLang);
+  return useCallback((t: LocalText) => t[lang] || t.en || t.ja, [lang]);
+}

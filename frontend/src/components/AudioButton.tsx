@@ -107,12 +107,12 @@ export function AudioButton({ sound, label, onClickCapture }: { sound: Sound; la
   const [playing, setPlaying] = useState(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  const approx = !sound.path && sound.exact === false;
+  const approx = sound.exact === false;
   return (
     <button
       type="button"
       className={`audio-btn ${playing ? 'playing' : ''}`}
-      title={sound.path ? undefined : approx ? `${t('tts.hint')} · ${t('tts.approx')}` : t('tts.hint')}
+      title={approx ? t('tts.approx') : sound.path ? undefined : t('tts.hint')}
       onClick={(e) => {
         e.stopPropagation();
         onClickCapture?.();

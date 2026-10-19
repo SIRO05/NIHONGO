@@ -5,7 +5,7 @@ import { Loading } from '@/components/Loading';
 import { ProgressBar } from '@/components/ProgressBar';
 import { useActivity, type Activity } from '@/hooks/studyTimer';
 import { useMyStats } from '@/hooks/useMyStats';
-import { useLocal, useT } from '@/i18n';
+import { useMeaningLocal, useT } from '@/i18n';
 import { findSection, useLevels, useWords } from '@/lib/content';
 import { clock, formatDuration } from '@/lib/format';
 import type { LevelId } from '@/lib/types';
@@ -23,7 +23,7 @@ export function SectionPage() {
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'cards';
   const t = useT();
-  const L = useLocal();
+  const M = useMeaningLocal();
   const nav = useNavigate();
   const user = useAuth((s) => s.user);
   const levels = useLevels();
@@ -60,7 +60,7 @@ export function SectionPage() {
           <div>
             <div className="chip">SECTION {section.n} · №{section.range[0]}–{section.range[1]}</div>
             <h1 style={{ marginTop: 8 }}><span className="jp">{section.title.ja}</span>
-              <span className="muted" style={{ fontSize: 18, fontWeight: 500 }}> · {L(section.title) !== section.title.ja ? L(section.title) : section.title.en}</span></h1>
+              <span className="muted" style={{ fontSize: 18, fontWeight: 500 }}> · {M(section.title)}</span></h1>
           </div>
           <div className="spacer" />
           {user ? (

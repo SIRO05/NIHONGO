@@ -108,7 +108,7 @@ const ru: Dict = {
   'stats.quizzes': 'Пройдено тестов',
   'stats.accuracy': 'Точность',
   'stats.empty': 'Время занятий пока не записано.',
-  'activity.kanji_cards': 'Карточки канджи',
+  'activity.kanji_cards': 'Карточки слов',
   'activity.kanji_list': 'Списки слов',
   'activity.quiz': 'Тесты',
   'activity.listening': 'Аудирование',

@@ -23,6 +23,7 @@ import gzip
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tarfile
 import time
@@ -272,11 +273,12 @@ def clean_ru(glosses, limit=80):
         target = derived if m else plain
         if m:
             g = g[m.end():]
-        g = re.split(r',?\s*\{', g)[0].strip(' ,;:')
+        g = tidy_ru(re.split(r',?\s*\{', g)[0]).strip(' ,;:')
         if g.startswith('(') and g.endswith(')') and g.count('(') == 1:  # "(счётный суф. для животных)"
             g = g[1:-1].strip()
-            target = notes if 'связ' in g or g.endswith(':') else target
-        if g and not g.endswith('.:') and len(g) > 1:
+            target = notes  # an explanation, not a meaning: shown only when the word has no plain meaning (本 → книга)
+        # one-letter words are real meanings too (私 → я)
+        if g and not g.endswith('.:') and (len(g) > 1 or re.fullmatch(r'[а-яё]', g)):
             target.append(g)
     out, seen, total = [], set(), 0
     for g in plain or derived or notes:
@@ -292,6 +294,28 @@ def clean_ru(glosses, limit=80):
             out.append(piece)
             total += len(piece) + 2
     return '; '.join(out)
+
+
+def tidy_ru(g):
+    """Repair what the printed dictionary's markup left behind: a lost dash ("район  включает"), sub-numbering
+    ("а) …"), dates like "IV 1487.VII", and brackets that are not closed or not opened."""
+    g = re.sub(r'\s*\b[IVX]+\s+\d{3,4}\.[IVX]+\b', '', g)
+    g = re.sub(r'(^|\s)[а-е]\)\s+', r'\1', g)
+    g = re.sub(r'(?<=\S) {2,}(?=\S)', ' — ', g)
+    g = re.sub(r'\(\(', '(', g)
+    g = re.sub(r'[(\[]\s*([;,]|$)', r'\1', g)  # "цветы вишни (" / "( ;"
+    out, depth = [], []
+    for c in g:
+        if c in '([':
+            depth.append(len(out))
+        elif c in ')]':
+            if not depth:
+                continue  # closes nothing
+            depth.pop()
+        out.append(c)
+    g = ''.join(out) + ')' * len(depth)
+    g = re.sub(r'\(\s*\)|\[\s*\]', '', g)
+    return re.sub(r'\s+', ' ', g).strip(' ,;:.') if g.endswith(('.', ':')) and not g.endswith(('п.', 'л.', 'д.')) else re.sub(r'\s+', ' ', g).strip(' ,;:')
 
 
 def split_top(text, sep):
@@ -672,7 +696,8 @@ def build(args):
                         recs.append(make_word(x, lv, num, ch['n'], sec_n, key))
                     head = chunk[:3]
                     def short(t):  # noqa: E306 — first meaning of a gloss list
-                        return re.split(r'[;,]', t)[0].strip()
+                        t = re.sub(r'^(\([^)]*\)\s*)+', '', split_top(t, ';')[0])  # "(воен.) группа" → "группа"
+                        return split_top(t, ',')[0].replace('[', '').replace(']', '').strip()
                     ch['sections'].append({
                         'n': sec_n, 'key': key, 'track': 0, 'count': len(chunk), 'range': [first, num],
                         'title': {'ja': '・'.join(x['word'] for x in head) + '…',
@@ -726,6 +751,9 @@ def make_word(x, lv, num, chapter, section, key):
     return rec
 
 
+CYRILLIC = re.compile(r'[\u0400-\u04ff]')
+
+
 def validate(levels, out):
     ids, problems = set(), []
     for lv in levels:
@@ -744,6 +772,8 @@ def validate(levels, out):
                 problems.append(f'{w["id"]}: example reading is not kana: {w["ex"]["kana"]}')
             if has_kanji(w['reading']):
                 problems.append(f'{w["id"]}: word reading is not kana: {w["reading"]}')
+            if 'tr.uz' not in w.get('fb', []) and CYRILLIC.search(w['tr']['uz']):
+                problems.append(f'{w["id"]}: Uzbek translation has Cyrillic letters (Uzbek is written in Latin): {w["tr"]["uz"]}')
         secs = [s for c in lv['chapters'] for s in c['sections']]
         if sum(s['count'] for s in secs) != len(ws) or any(not 1 <= s['count'] <= 30 for s in secs):
             problems.append(f'{lv["id"]}: section sizes are wrong')
@@ -802,10 +832,16 @@ def write(levels, out):
           f'{100 * tot["uz"] / n:7.0f}% {100 * tot["exuz"] / n:6.0f}% {100 * tot["audio"] / n:8.0f}% {100 * tot["kana"] / max(1, tot["ex"]):7.0f}%')
     print('example   = has a Tatoeba sentence that contains the word (others show no example)')
     print('RU/UZ     = own translation; the rest shows EN/RU instead, marked on the site')
-    print('rec.audio = example recorded by a person (license allows reuse); everything else is spoken by the device (TTS)')
-    print('ex.exact  = examples the device voice reads exactly (from kana or a recording); the rest is read from kanji,')
-    print('            the site marks them «возможны неточности». Words are always read from their kana reading.')
+    print('rec.audio = example recorded by a person (license allows reuse); the rest gets Open JTalk audio (tools/build_tts.py)')
+    print('ex.exact  = examples with a checked kana reading (or a recording): spoken exactly; the rest is read from kanji')
+    print('            and marked ≈ on the site. Words are always spoken from a reading checked against the dictionary.')
     print(f'\nГотово / done: {OUT}  ({time.time() - T0:.0f}s)')
+    tts = ROOT / '.work' / 'tts-venv' / 'bin' / 'python'
+    if tts.exists():  # the word/example audio refers to this build's texts: make it again (cached, fast)
+        print('\n── Озвучка / audio: tools/build_tts.py ──', flush=True)
+        subprocess.run([str(tts), '-I', str(Path(__file__).with_name('build_tts.py'))], check=True)
+    else:
+        print('\nОзвучки слов нет (нет .work/tts-venv) — сайт читает голосом устройства. Как сделать файлы: см. tools/build_tts.py')
 
 
 def private_tango(argv):

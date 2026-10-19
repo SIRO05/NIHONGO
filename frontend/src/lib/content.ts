@@ -58,7 +58,7 @@ export const idPrefix = (lv: Pick<Level, 'id' | 'idPrefix'>) => lv.idPrefix ?? `
 
 /** The device voice always gets kana: the word's reading, and the example's reading made by tools/build_vocab.py. */
 export const wordSound = (w: Word) => ({ path: w.audio.word, text: w.reading, exact: true });
-export const exampleSound = (w: Word) => ({ path: w.audio.example, text: w.ex.kana || w.ex.ja, exact: !!w.ex.kana });
+export const exampleSound = (w: Word) => ({ path: w.audio.example, text: w.ex.kana || w.ex.ja, exact: w.audio.example ? !w.audio.exampleApprox : !!w.ex.kana });
 
 /** If the text in `lang` is a stand-in from another language, return that language ("ru"), else null. */
 export function fallbackLang(w: Word, field: 'tr' | 'ex', lang: TransLang): string | null {
