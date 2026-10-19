@@ -3,6 +3,7 @@ import { TimeReport } from '@/components/TimeReport';
 import { useActivity } from '@/hooks/studyTimer';
 import { useT } from '@/i18n';
 import { api } from '@/lib/api';
+import { useLevels } from '@/lib/content';
 import { formatDuration } from '@/lib/format';
 import type { Overview } from '@/lib/types';
 
@@ -21,6 +22,7 @@ export function TeacherPage() {
   const [detail, setDetail] = useState<(Overview & { name: string }) | null>(null);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
+  const levelIds = useLevels().data?.map((l) => l.id) ?? ['N3', 'N2'];
   useActivity('other');
 
   const units = { h: t('time.h'), m: t('time.m'), s: t('time.s') };
@@ -55,15 +57,14 @@ export function TeacherPage() {
           {students.length === 0 ? <div className="empty">{t('teacher.noStudents')}</div> : (
             <div style={{ overflowX: 'auto' }}>
               <table className="table">
-                <thead><tr><th>{t('auth.name')}</th><th>{t('stats.today')}</th><th>{t('stats.total')}</th><th>N3</th><th>N2</th><th>{t('stats.accuracy')}</th><th /></tr></thead>
+                <thead><tr><th>{t('auth.name')}</th><th>{t('stats.today')}</th><th>{t('stats.total')}</th>{levelIds.map((id) => <th key={id}>{id}</th>)}<th>{t('stats.accuracy')}</th><th /></tr></thead>
                 <tbody>
                   {students.map((s) => (
                     <tr key={s.id}>
                       <td><b>{s.name}</b><div className="small muted">{s.email}</div></td>
                       <td>{formatDuration(s.time_today, units)}</td>
                       <td>{formatDuration(s.time_total, units)}</td>
-                      <td>{s.progress.N3?.known ?? 0}</td>
-                      <td>{s.progress.N2?.known ?? 0}</td>
+                      {levelIds.map((id) => <td key={id}>{s.progress[id]?.known ?? 0}</td>)}
                       <td>{s.quiz.questions ? Math.round((s.quiz.correct / s.quiz.questions) * 100) + '%' : '—'}</td>
                       <td className="row" style={{ justifyContent: 'flex-end' }}>
                         <button className="btn sm" onClick={() => api<Overview & { name: string }>(`/groups/teaching/${group.id}/students/${s.id}`).then(setDetail)}>{t('teacher.details')}</button>

@@ -19,6 +19,8 @@ interface SettingsState {
   uiScale: number; // size of the page content: 0.85 … 1.5 (1 = 100 %)
   timerSound: boolean; // lesson timer rings when the goal time is reached
   timerRepeat: boolean; // …and reminds every minute after that
+  voiceURI: string; // chosen Japanese voice of the device ('' = the best one found)
+  speechRate: number; // 0.6 … 1.2
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -33,6 +35,8 @@ export const useSettings = create<SettingsState>()(
       uiScale: 1,
       timerSound: true,
       timerRepeat: false,
+      voiceURI: '',
+      speechRate: 0.9,
       set: (patch) => set(patch),
     }),
     { name: 'nihongo-settings', storage: createJSONStorage(() => safeStorage) },

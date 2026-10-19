@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GuestHint } from '@/components/GuestHint';
 import { ImageViewer } from '@/components/Zoom';
+import { AudioButton, stopSound, textSound } from '@/components/AudioButton';
 import { useActivity } from '@/hooks/studyTimer';
 import { useT, type TKey } from '@/i18n';
 import { bookAsset, pageUrl, SKILLS, type Skill } from '@/lib/books';
@@ -30,7 +31,7 @@ export function ReviewPage() {
   const counts = { a: cards.filter((c) => c.sched.state === 'new').length, l: cards.filter((c) => c.sched.state === 'learning' || c.sched.state === 'relearning').length, r: cards.filter((c) => c.sched.state === 'review').length };
   const nextDue = cards.length && !card ? Math.min(...cards.map((c) => c.sched.due)) - Date.now() : null;
 
-  useEffect(() => setShown(false), [card?.id]);
+  useEffect(() => { setShown(false); return () => stopSound(); }, [card?.id]); // next card → the old one stops sounding
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!card || (e.target as HTMLElement).tagName === 'INPUT') return;
@@ -73,6 +74,9 @@ export function ReviewPage() {
                 <Link to={`/book/${card.ref.book}/${card.ref.unit}${card.ref.skill ? `?skill=${card.ref.skill}` : ''}`}>{t('review.open')} →</Link>
               </div>
               <div className="review-front jp">{card.front}</div>
+              {card.type !== 'audio' && textSound(card.front, card.reading) && (
+                <div className="row" style={{ justifyContent: 'center' }}><AudioButton sound={textSound(card.front, card.reading)!} label="" /></div>
+              )}
               {card.type === 'audio' && card.ref.track && (
                 <audio controls src={bookAsset(card.ref.book, card.ref.file ?? `a/${card.ref.track}.mp3`)} style={{ width: '100%' }} />
               )}
@@ -80,7 +84,8 @@ export function ReviewPage() {
                 <div className="stack" style={{ gap: 10 }}>
                   <hr />
                   {card.back && <div className="review-back jp">{card.back}</div>}
-                  {card.example && <div className="jp muted">✎ {card.example}</div>}
+                  {card.example && <div className="row jp muted" style={{ justifyContent: 'center' }}>✎ {card.example}
+                    {textSound(card.example) && <AudioButton sound={textSound(card.example)!} label="" />}</div>}
                   {(card.type === 'mistake' || card.type === 'grammar') && card.ref.page && (
                     <button className="review-page-btn" onClick={() => setViewer(card.ref.page!)} title={t('zoom.full')}>
                       <img className="review-page" src={pageUrl(card.ref.book, card.ref.page)} alt="" />

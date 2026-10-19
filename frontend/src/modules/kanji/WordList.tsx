@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom';
 import { AudioButton } from '@/components/AudioButton';
 import { useT } from '@/i18n';
+import { wordSound } from '@/lib/content';
 import type { CardStatus, Word } from '@/lib/types';
 import { useProgress } from '@/store/progress';
 import { useSettings } from '@/store/settings';
+import { FallbackMark } from './FlashCards';
 
 const NEXT: Record<CardStatus, CardStatus> = { new: 'learning', learning: 'known', known: 'new' };
 
@@ -31,8 +33,8 @@ export function WordList({ words, showSection = false }: { words: Word[]; showSe
                 </td>
                 <td className="jp" style={{ fontSize: 19, fontWeight: 700 }}>{w.word}</td>
                 <td className="jp">{w.reading}</td>
-                <td>{w.tr[transLang]}</td>
-                <td><AudioButton path={w.audio.word} label="" /></td>
+                <td>{w.tr[transLang]} <FallbackMark word={w} field="tr" lang={transLang} /></td>
+                <td><AudioButton sound={wordSound(w)} label="" /></td>
                 <td>
                   <button className={`chip ${st === 'known' ? 'good' : st === 'learning' ? 'warn' : 'gray'}`}
                     style={{ border: 0, cursor: 'pointer' }} onClick={() => setStatus(w.id, NEXT[st])}>

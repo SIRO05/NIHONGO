@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { GuestHint } from '@/components/GuestHint';
 import { ImageViewer, usePinchZoom, ZoomControls } from '@/components/Zoom';
+import { stopSound } from '@/components/AudioButton';
 import { Loading } from '@/components/Loading';
 import { useActivity } from '@/hooks/studyTimer';
 import { useT, type TKey } from '@/i18n';
@@ -42,6 +43,7 @@ export function UnitPage() {
     setPage(unit.pages[0]);
     setTrackId(unit.tracks?.[0]?.id ?? null);
     setZoom(1);
+    stopSound(); // another lesson → nothing of the previous one keeps sounding
     setState('last', { book: bookId, unit: unitId, skill, at: new Date().toISOString() });
     window.scrollTo(0, 0);
   }, [bookId, unitId, unit?.id]); // eslint-disable-line react-hooks/exhaustive-deps

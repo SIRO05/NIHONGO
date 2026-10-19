@@ -13,15 +13,19 @@ import importEn, { type ImportDict } from './locales/import.en';
 import importJa from './locales/import.ja';
 import importRu from './locales/import.ru';
 import importUz from './locales/import.uz';
+import vocabEn, { type VocabDict } from './locales/vocab.en';
+import vocabJa from './locales/vocab.ja';
+import vocabRu from './locales/vocab.ru';
+import vocabUz from './locales/vocab.uz';
 
-export type TKey = BaseKey | keyof StudyDict | keyof ImportDict;
+export type TKey = BaseKey | keyof StudyDict | keyof ImportDict | keyof VocabDict;
 type Dict = Record<TKey, string>;
-const en: Dict = { ...baseEn, ...studyEn, ...importEn };
+const en: Dict = { ...baseEn, ...studyEn, ...importEn, ...vocabEn };
 const dicts: Record<Lang, Dict> = {
   en,
-  ja: { ...baseJa, ...studyJa, ...importJa },
-  ru: { ...baseRu, ...studyRu, ...importRu },
-  uz: { ...baseUz, ...studyUz, ...importUz },
+  ja: { ...baseJa, ...studyJa, ...importJa, ...vocabJa },
+  ru: { ...baseRu, ...studyRu, ...importRu, ...vocabRu },
+  uz: { ...baseUz, ...studyUz, ...importUz, ...vocabUz },
 };
 
 export function translate(lang: Lang, key: TKey, vars?: Record<string, string | number>): string {

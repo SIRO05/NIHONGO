@@ -165,7 +165,7 @@ const ja: Dict = {
   'admin.blocked': '停止中',
   'common.loading': '読み込み中…',
   'common.error': 'エラーが発生しました',
-  'common.contentMissing': '学習データが見つかりません。tools/build_content.py で作成してください（README参照）。',
+  'common.contentMissing': '学習データが見つかりません。python3 tools/build_vocab.py で作成してください（README参照）。',
   'common.close': '閉じる',
   'common.cancel': 'キャンセル',
   'common.all': 'すべて',

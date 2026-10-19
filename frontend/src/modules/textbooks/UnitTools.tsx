@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useT, type TKey } from '@/i18n';
 import type { Book, Skill, Unit } from '@/lib/books';
 import { clock, formatDuration } from '@/lib/format';
+import { AudioButton, textSound } from '@/components/AudioButton';
 import { useSettings } from '@/store/settings';
 import { useStudy, useUnitState, type Card, type CardType, type TimerRun } from '@/store/studyState';
 
@@ -183,6 +184,7 @@ export function CardsPanel({ book, unit, skill, page }: { book: Book; unit: Unit
   const [front, setFront] = useState('');
   const [back, setBack] = useState('');
   const [example, setExample] = useState('');
+  const [reading, setReading] = useState('');
   const cards = Object.values(items).map((v) => v.value as Card | null)
     .filter((c): c is Card => !!c && typeof c === 'object' && 'sched' in c && c.ref?.book === book.id && c.ref?.unit === unit.id);
   const pointId = (p: string) => `point-${book.id}-${unit.id}-${p}`.slice(0, 110);
@@ -201,10 +203,13 @@ export function CardsPanel({ book, unit, skill, page }: { book: Book; unit: Unit
             {missing.length > 0 && <button className="btn sm" onClick={() => missing.forEach(addPoint)}>{t('cards.addAll', { n: missing.length })}</button>}</div>
           <div className="row" style={{ gap: 6 }}>
             {unit.points.map((p) => (
-              <button key={p} className={`chip ${hasPoint(p) ? 'good' : 'gray'} jp`} style={{ border: 0, cursor: hasPoint(p) ? 'default' : 'pointer', fontSize: 14 }}
+              <span key={p} className="row" style={{ gap: 2, flexWrap: 'nowrap' }}>
+              <button className={`chip ${hasPoint(p) ? 'good' : 'gray'} jp`} style={{ border: 0, cursor: hasPoint(p) ? 'default' : 'pointer', fontSize: 14 }}
                 onClick={() => !hasPoint(p) && addPoint(p)} title={t('cards.save')}>
                 {hasPoint(p) ? '✓ ' : '＋ '}{p}
               </button>
+              {textSound(p) && <AudioButton sound={textSound(p)!} label="" />}
+              </span>
             ))}
           </div>
           <p className="small muted" style={{ margin: 0 }}>{t('cards.pointsHint')}</p>
@@ -213,8 +218,8 @@ export function CardsPanel({ book, unit, skill, page }: { book: Book; unit: Unit
       ) : null}
       <form className="stack" style={{ gap: 8 }} onSubmit={(e) => {
         e.preventDefault();
-        addCard({ type, front: front.trim(), back: back.trim(), example: example.trim() || undefined, ref: { book: book.id, unit: unit.id, page, skill } });
-        setFront(''); setBack(''); setExample('');
+        addCard({ type, front: front.trim(), back: back.trim(), example: example.trim() || undefined, reading: reading.trim() || undefined, ref: { book: book.id, unit: unit.id, page, skill } });
+        setFront(''); setBack(''); setExample(''); setReading('');
       }}>
         <div className="tabs" style={{ alignSelf: 'flex-start' }}>
           {(['grammar', 'sentence'] as CardType[]).map((k) => (
@@ -222,6 +227,7 @@ export function CardsPanel({ book, unit, skill, page }: { book: Book; unit: Unit
           ))}
         </div>
         <input className="input jp" required placeholder={t('cards.front')} value={front} onChange={(e) => setFront(e.target.value)} />
+        <input className="input jp" placeholder={`${t('cards.reading')} — ${t('cards.readingHint')}`} title={t('cards.readingHint')} value={reading} onChange={(e) => setReading(e.target.value)} />
         <textarea className="input" required rows={2} placeholder={t('cards.back')} value={back} onChange={(e) => setBack(e.target.value)} />
         <input className="input jp" placeholder={t('cards.example')} value={example} onChange={(e) => setExample(e.target.value)} />
         <button className="btn primary sm">{t('cards.save')}</button>
@@ -233,7 +239,7 @@ export function CardsPanel({ book, unit, skill, page }: { book: Book; unit: Unit
           {cards.sort((a, b) => b.created - a.created).map((c) => (
             <div key={c.id} className="mini-card">
               <span className="chip gray">{t(`cards.type.${c.type}`)}</span>
-              <b className="jp">{c.front}</b>
+              <b className="jp">{c.front} {c.type !== 'audio' && textSound(c.front, c.reading) && <AudioButton sound={textSound(c.front, c.reading)!} label="" />}</b>
               <span className="small muted">{c.back}</span>
               <button className="btn sm ghost danger" title={t('review.delete')} onClick={() => remove(`c:${c.id}`)}>✕</button>
             </div>

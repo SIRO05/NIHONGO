@@ -1,15 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AudioButton, playAudio } from '@/components/AudioButton';
+import { AudioButton, playSound, stopSound } from '@/components/AudioButton';
 import { useT } from '@/i18n';
-import { splitHighlight } from '@/lib/content';
+import { exampleSound, fallbackLang, splitHighlight, wordSound } from '@/lib/content';
 import { shuffle } from '@/lib/format';
-import type { Word } from '@/lib/types';
+import type { TransLang, Word } from '@/lib/types';
 import { useProgress } from '@/store/progress';
 import { useSettings } from '@/store/settings';
 
 function frontSize(text: string) {
   const n = [...text].length;
   return n <= 2 ? 96 : n <= 3 ? 84 : n <= 4 ? 72 : n <= 6 ? 56 : n <= 8 ? 44 : 34;
+}
+
+/** Small "RU" mark when the translation is a stand-in from another language (no Uzbek one, etc.). */
+export function FallbackMark({ word, field, lang }: { word: Word; field: 'tr' | 'ex'; lang: TransLang }) {
+  const t = useT();
+  const from = fallbackLang(word, field, lang);
+  if (!from) return null;
+  return <span className="chip gray fb-mark" title={t('vocab.fallback', { lang: t(`lang.${from as TransLang}`) })}>{from.toUpperCase()}</span>;
 }
 
 export function StatusChip({ id }: { id: string }) {
@@ -40,11 +48,13 @@ export function FlashCards({ words, sectionLabel }: { words: Word[]; sectionLabe
 
   const word = deck[idx] ? byId.get(deck[idx]) : undefined;
   const done = idx >= deck.length;
+  // another card is shown (or the page is left) → the previous word must not keep sounding
+  useEffect(() => () => stopSound(), [word?.id]);
 
   const go = (d: number) => { setFlipped(false); setIdx((i) => Math.max(0, Math.min(deck.length, i + d))); };
   const flip = () => {
     setFlipped((f) => {
-      if (!f && autoplay && word) playAudio(word.audio.word);
+      if (!f && autoplay && word) void playSound(wordSound(word));
       return !f;
     });
   };
@@ -87,7 +97,7 @@ export function FlashCards({ words, sectionLabel }: { words: Word[]; sectionLabe
       </>
     );
 
-  const [before, hit, after] = splitHighlight(word.ex.ja, word.word);
+  const [before, hit, after] = splitHighlight(word.ex.ja, word.word, word.hl);
   const [secNum, secTitle] = sectionLabel(word);
   const frontText = cardFront === 'word' ? word.word : word.tr[transLang];
 
@@ -108,15 +118,16 @@ export function FlashCards({ words, sectionLabel }: { words: Word[]; sectionLabe
           <div className="face back">
             <div className="meta"><span className="num">№ {word.num} · {word.level}</span><span className="jp">{word.word}</span></div>
             <div className="reading">{word.reading}</div>
-            <div className="meaning">{word.tr[transLang]}</div>
+            <div className="meaning">{word.tr[transLang]} <FallbackMark word={word} field="tr" lang={transLang} /></div>
             {word.ex.ja && (
               <div className="ex">{before}<mark>{hit}</mark>{after}</div>
             )}
-            <div className="ex-tr">{word.ex[transLang]}</div>
+            {word.ex.ja && <div className="ex-tr">{word.ex[transLang]} <FallbackMark word={word} field="ex" lang={transLang} /></div>}
             <div className="audio-row">
-              <AudioButton path={word.audio.word} label={t('cards.word')} />
-              <AudioButton path={word.audio.example} label={t('cards.example')} />
+              <AudioButton sound={wordSound(word)} label={t('cards.word')} />
+              {word.ex.ja && <AudioButton sound={exampleSound(word)} label={t('vocab.exampleBtn')} />}
             </div>
+            {word.credit && <div className="small muted credit">🎙 {t('vocab.audioBy', { who: word.credit })}</div>}
             <div className="section-tag"><b>SECTION {secNum}</b>　｜　<span className="jp">{secTitle}</span></div>
           </div>
         </div>

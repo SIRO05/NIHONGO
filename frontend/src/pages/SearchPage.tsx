@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Loading } from '@/components/Loading';
 import { useActivity } from '@/hooks/studyTimer';
 import { useT } from '@/i18n';
-import { useAllWords } from '@/lib/content';
+import { useAllWords, useLevels } from '@/lib/content';
 import { WordList } from '@/modules/kanji/WordList';
 
 const norm = (s: string) => s.toLowerCase().replace(/[（）()〜~・]/g, '');
@@ -10,8 +10,9 @@ const norm = (s: string) => s.toLowerCase().replace(/[（）()〜~・]/g, '');
 export function SearchPage() {
   const t = useT();
   const all = useAllWords();
+  const levels = useLevels();
   const [q, setQ] = useState('');
-  const [level, setLevel] = useState<'all' | 'N3' | 'N2'>('all');
+  const [level, setLevel] = useState<string>('all');
   useActivity('kanji_list', 'search');
 
   const results = useMemo(() => {
@@ -31,7 +32,7 @@ export function SearchPage() {
         <input className="input" style={{ flex: 1, minWidth: 240, fontSize: 17, padding: '12px 16px' }} autoFocus
           placeholder={t('search.placeholder')} value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="tabs">
-          {(['all', 'N3', 'N2'] as const).map((l) => (
+          {['all', ...(levels.data ?? []).map((l) => l.id)].map((l) => (
             <button key={l} className={level === l ? 'active' : ''} onClick={() => setLevel(l)}>{l === 'all' ? t('common.all') : l}</button>
           ))}
         </div>

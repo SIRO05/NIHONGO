@@ -165,7 +165,7 @@ const ru: Dict = {
   'admin.blocked': 'заблокирован',
   'common.loading': 'Загрузка…',
   'common.error': 'Что-то пошло не так',
-  'common.contentMissing': 'Учебные материалы не найдены. Соберите их скриптом tools/build_content.py (см. README).',
+  'common.contentMissing': 'Учебные материалы не найдены. Соберите их скриптом python3 tools/build_vocab.py (см. README).',
   'common.close': 'Закрыть',
   'common.cancel': 'Отмена',
   'common.all': 'Все',

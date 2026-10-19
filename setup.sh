@@ -33,13 +33,13 @@ fi
 echo "== 2/4 Frontend (Node.js) =="
 npm --prefix frontend install --no-audit --no-fund
 
-echo "== 3/4 Study content (words + audio) =="
-if [ ! -f frontend/public/content/levels.json ] && [ ! -d "../books/tango" ]; then
-  echo "skipped: no ../books/tango (on a server: upload the built frontend/public/content instead, see INSTRUCTION.md)"
-elif [ ! -f frontend/public/content/levels.json ]; then
-  python3 tools/build_content.py --n3-cd "../books/tango/N3 Tango 2000/N3 Tango 2000_CD" --n2-cd "../books/tango/N2 Tango 2500/N2 Tango 2500_CD"
+echo "== 3/4 Vocabulary (free: JMdict + Tatoeba, JLPT N5–N1) =="
+if grep -qs '"source":"free"' frontend/public/content/levels.json; then
+  echo "vocabulary already built (rebuild: python3 tools/build_vocab.py)"
 else
-  echo "content already built"
+  # downloads the missing free data files (~70 MB) into ../books/data once, then builds; needs internet the first time
+  python3 tools/build_vocab.py --download \
+    || echo "vocabulary NOT built — read the error above, then run:  python3 tools/build_vocab.py --download"
 fi
 
 echo "== 4/4 Textbooks: grammar / reading / listening (pages, audio, transcripts) =="

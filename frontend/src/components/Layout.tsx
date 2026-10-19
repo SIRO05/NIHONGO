@@ -4,6 +4,7 @@ import { useT, type TKey } from '@/i18n';
 import type { Lang, TransLang } from '@/lib/types';
 import { useAuth } from '@/store/auth';
 import { useSettings } from '@/store/settings';
+import { SpeechNotice, VoiceSettings } from './AudioButton';
 import { ZoomControls } from './Zoom';
 
 const UI_LANGS: Lang[] = ['ja', 'en', 'ru', 'uz'];
@@ -34,6 +35,7 @@ export function LangControls({ vertical = false }: { vertical?: boolean }) {
   return (
     <div className="stack" style={{ gap: 10 }}>
       <div className="stack small" style={{ gap: 4 }}>{t('settings.uiScale')}<UiScale /></div>
+      <VoiceSettings />
       <label className="stack small" style={{ gap: 4 }}>{t('settings.uiLang')}{ui}</label>
       <label className="stack small" style={{ gap: 4 }}>{t('settings.transLang')}{tr}
         <span className="muted" style={{ fontSize: 12 }}>{t('settings.transHint')}</span></label>
@@ -159,6 +161,7 @@ export function Layout() {
         </div>
       </header>
       <main className="page"><Outlet /></main>
+      <SpeechNotice />
       <footer className="footer">
         <div className="footer-inner">
           <span>© Nihongo</span>

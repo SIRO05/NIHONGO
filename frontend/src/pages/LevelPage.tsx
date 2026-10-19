@@ -4,13 +4,13 @@ import { ProgressBar } from '@/components/ProgressBar';
 import { useActivity } from '@/hooks/studyTimer';
 import { useMyStats } from '@/hooks/useMyStats';
 import { useLocal, useT } from '@/i18n';
-import { useLevels } from '@/lib/content';
+import { idPrefix, useLevels } from '@/lib/content';
 import { formatDuration } from '@/lib/format';
-import type { LevelId } from '@/lib/types';
+import type { Level, LevelId } from '@/lib/types';
 import { sectionStats, useProgress } from '@/store/progress';
 
-const ids = (lv: LevelId, [a, b]: [number, number]) =>
-  Array.from({ length: b - a + 1 }, (_, i) => `${lv}-${String(a + i).padStart(4, '0')}`);
+const ids = (lv: Level, [a, b]: [number, number]) =>
+  Array.from({ length: b - a + 1 }, (_, i) => `${idPrefix(lv)}${String(a + i).padStart(4, '0')}`);
 
 export function LevelPage() {
   const { id } = useParams<{ id: LevelId }>();
@@ -44,7 +44,7 @@ export function LevelPage() {
           </div>
           <div className="grid cols-4">
             {ch.sections.map((s) => {
-              const p = sectionStats(items, ids(level.id, s.range));
+              const p = sectionStats(items, ids(level, s.range));
               const sec = stats?.time.by_scope[s.key]?.total;
               return (
                 <Link key={s.key} to={`/section/${s.key}`} className="card sec-card">

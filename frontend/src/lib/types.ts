@@ -1,15 +1,15 @@
 export type Lang = 'ja' | 'en' | 'ru' | 'uz';
 export type TransLang = 'en' | 'ru' | 'uz';
-export type LevelId = 'N3' | 'N2';
+export type LevelId = 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
 export type CardStatus = 'new' | 'learning' | 'known';
 export type Role = 'student' | 'teacher' | 'admin';
 
 export type LocalText = Record<Lang, string>;
 
 export interface Word {
-  id: string; // "N3-0027"
+  id: string; // "N3-j0027" (free vocabulary) or "N3-0027" (private Tango build)
   level: LevelId;
-  num: number; // number in the book
+  num: number; // number in the level
   chapter: number;
   section: number;
   sectionKey: string; // "N3-1-2"
@@ -17,8 +17,12 @@ export interface Word {
   reading: string;
   hasKanji: boolean;
   tr: Record<TransLang, string>;
-  ex: Record<'ja' | TransLang, string>;
-  audio: { word: string; example: string };
+  ex: Record<'ja' | TransLang, string> & { kana?: string }; // kana: the example in kana, read exactly by the device voice
+  audio: { word: string; example: string }; // '' = no recording, the device voice reads it
+  hl?: string; // how the word is written inside the example (conjugated form), for highlighting
+  fb?: string[]; // texts shown in another language: "tr.uz:ru" = no Uzbek translation, Russian shown
+  src?: { jmdict: number; tatoeba?: number };
+  credit?: string; // who recorded the example, license
 }
 
 export interface Section {
@@ -38,6 +42,7 @@ export interface Chapter {
 
 export interface Level {
   id: LevelId;
+  idPrefix?: string; // word ids are idPrefix + 4 digits; without it "N3-" (old Tango build)
   book: { title: string; title_en: string; author: string; publisher: string };
   count: number;
   chapters: Chapter[];

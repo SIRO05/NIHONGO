@@ -165,7 +165,7 @@ const uz: Dict = {
   'admin.blocked': 'bloklangan',
   'common.loading': 'Yuklanmoqda…',
   'common.error': 'Xatolik yuz berdi',
-  'common.contentMissing': "O'quv materiallari topilmadi. Ularni tools/build_content.py skripti bilan yarating (README ga qarang).",
+  'common.contentMissing': "O'quv materiallari topilmadi. Ularni python3 tools/build_vocab.py skripti bilan yarating (README ga qarang).",
   'common.close': 'Yopish',
   'common.cancel': 'Bekor qilish',
   'common.all': 'Hammasi',

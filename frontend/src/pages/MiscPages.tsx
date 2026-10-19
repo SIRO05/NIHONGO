@@ -2,10 +2,20 @@ import { Link, useParams } from 'react-router-dom';
 import { useActivity, type Activity } from '@/hooks/studyTimer';
 import { useT } from '@/i18n';
 import { useLibrary } from '@/lib/books';
-import { useLevels } from '@/lib/content';
+import { contentSource, useLevels } from '@/lib/content';
 import { MODULES } from '@/modules/registry';
 import { useSettings } from '@/store/settings';
 import { GUIDE } from './guideContent';
+
+// [name, link, what it gives, license] — attribution required by each license
+const VOCAB_SOURCES: [string, string, string, string][] = [
+  ['JMdict — Electronic Dictionary Research and Development Group (EDRDG)', 'https://www.edrdg.org/edrdg/licence.html',
+    'words, readings, English and Russian translations', 'CC BY-SA 4.0'],
+  ['JLPT lists — Jonathan Waller, tanos.co.uk', 'https://www.tanos.co.uk/jlpt/', 'which words belong to N5…N1 (unofficial)', 'CC BY'],
+  ['yomitan-jlpt-vocab — stephenmk', 'https://github.com/stephenmk/yomitan-jlpt-vocab', 'Waller’s lists matched to JMdict entries', 'CC BY-SA 4.0'],
+  ['Tatoeba', 'https://tatoeba.org/', 'example sentences, their translations and the word-to-sentence index (jpn_indices)', 'CC BY 2.0 FR'],
+  ['Tatoeba audio', 'https://tatoeba.org/', 'recordings of example sentences, each under its author’s license (shown on the card)', 'CC BY / CC BY-NC'],
+];
 
 export function SourcesPage() {
   const t = useT();
@@ -15,19 +25,30 @@ export function SourcesPage() {
   return (
     <div className="stack" style={{ maxWidth: 780, gap: 20 }}>
       <h1>{t('sources.title')}</h1>
-      <p>{t('sources.text')}</p>
-      {(levels.data ?? []).map((lv) => (
-        <div key={lv.id} className={`card stack lv-${lv.id}`} style={{ gap: 6 }}>
-          <span className="chip">JLPT {lv.id}</span>
-          <h3 className="jp">『{lv.book.title}』</h3>
-          <div className="muted">{lv.book.title_en}</div>
-          <div className="small">{lv.book.author} · {lv.book.publisher}</div>
+      {levels.data && contentSource === 'free' ? (
+        <div className="card stack" style={{ gap: 8 }}>
+          <h3>{t('sources.vocab')} · {levels.data.map((l) => l.id).join(' ')}</h3>
+          <p className="small" style={{ margin: 0 }}>{t('sources.vocabText')}</p>
+          <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+            {VOCAB_SOURCES.map(([name, url, what, license]) => (
+              <li key={name}><a href={url} target="_blank" rel="noreferrer">{name}</a> — {what}. <b>{license}</b></li>
+            ))}
+          </ul>
+          <p className="small muted" style={{ margin: 0 }}>{t('sources.shareAlike')}</p>
         </div>
-      ))}
-      {!levels.data && (
-        <div className="card small">
-          『はじめての日本語能力試験 N3単語2000』『はじめての日本語能力試験 N2単語2500』 — アークアカデミー (ARC Academy), アスク出版 (Ask Publishing)
-        </div>
+      ) : (
+        <>
+          <p>{t('sources.text')}</p>
+          {levels.data && <div className="card small" style={{ borderColor: 'var(--bad)' }}>⚠ {t('sources.privateTango')}</div>}
+          {(levels.data ?? []).map((lv) => (
+            <div key={lv.id} className={`card stack lv-${lv.id}`} style={{ gap: 6 }}>
+              <span className="chip">JLPT {lv.id}</span>
+              <h3 className="jp">『{lv.book.title}』</h3>
+              <div className="muted">{lv.book.title_en}</div>
+              <div className="small">{lv.book.author} · {lv.book.publisher}</div>
+            </div>
+          ))}
+        </>
       )}
       {(lib.data ?? []).map((b) => (
         <div key={b.id} className="card stack" style={{ gap: 4 }}>
@@ -37,8 +58,12 @@ export function SourcesPage() {
           <div className="small">{b.publisher}</div>
         </div>
       ))}
-      <p className="small muted">{t('sources.translations')}</p>
-      <a className="btn" href="https://www.ask-books.com/" target="_blank" rel="noreferrer">{t('sources.buy')} ↗</a>
+      {contentSource === 'tango' && levels.data && (
+        <>
+          <p className="small muted">{t('sources.translations')}</p>
+          <a className="btn" href="https://www.ask-books.com/" target="_blank" rel="noreferrer">{t('sources.buy')} ↗</a>
+        </>
+      )}
     </div>
   );
 }

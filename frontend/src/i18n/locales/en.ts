@@ -163,7 +163,7 @@ const en = {
   'admin.blocked': 'blocked',
   'common.loading': 'Loading…',
   'common.error': 'Something went wrong',
-  'common.contentMissing': 'Study content was not found. Build it with tools/build_content.py (see README).',
+  'common.contentMissing': 'Study content was not found. Build it with python3 tools/build_vocab.py (see README).',
   'common.close': 'Close',
   'common.cancel': 'Cancel',
   'common.all': 'All',

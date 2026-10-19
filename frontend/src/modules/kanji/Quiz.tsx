@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AudioButton, playAudio } from '@/components/AudioButton';
+import { AudioButton, playSound, stopSound } from '@/components/AudioButton';
 import { useT } from '@/i18n';
 import { api } from '@/lib/api';
+import { wordSound } from '@/lib/content';
 import { shuffle } from '@/lib/format';
 import type { Word } from '@/lib/types';
 import { useAuth } from '@/store/auth';
@@ -49,7 +50,10 @@ export function Quiz({ words, distractors, scope }: { words: Word[]; distractors
   };
 
   const q = qs?.[i];
-  useEffect(() => { if (q && mode === 'listening') playAudio(q.word.audio.word); }, [q, mode]);
+  useEffect(() => {
+    if (q && mode === 'listening') void playSound(wordSound(q.word));
+    return () => stopSound(); // next question → the previous word stops at once
+  }, [q, mode]);
 
   const finished = qs && i >= qs.length;
   useEffect(() => {
@@ -112,7 +116,7 @@ export function Quiz({ words, distractors, scope }: { words: Word[]; distractors
     setPicked(w.id);
     recordAnswer(q!.word.id, ok);
     setAnswers((a) => [...a, { word: q!.word, ok }]);
-    if (mode !== 'listening') playAudio(q!.word.audio.word);
+    if (mode !== 'listening') void playSound(wordSound(q!.word));
   };
   const label = (w: Word) => (mode === 'meaning' ? w.tr[transLang] : mode === 'reading' ? w.reading : w.word);
 
@@ -128,7 +132,7 @@ export function Quiz({ words, distractors, scope }: { words: Word[]; distractors
           {mode === 'listening' ? (
             <div className="stack" style={{ alignItems: 'center' }}>
               <p className="muted">{t('quiz.listen')}</p>
-              <AudioButton path={q!.word.audio.word} label="▶" />
+              <AudioButton sound={wordSound(q!.word)} label="▶" />
             </div>
           ) : mode === 'reverse' ? (
             <div style={{ fontSize: 26, fontWeight: 650 }}>{q!.word.tr[transLang]}</div>

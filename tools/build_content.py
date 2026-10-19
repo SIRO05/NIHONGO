@@ -1,9 +1,12 @@
-"""Build the site content (words JSON + per-word audio clips) from the curated sources in content-src/.
+"""PRIVATE — DO NOT PUBLISH. Old vocabulary build from the paid books N3 Tango 2000 / N2 Tango 2500.
 
-The book text and audio are copyrighted, so everything this script produces goes to
-frontend/public/content/, which is git-ignored. Run it locally from your own copies of the books:
+The public site uses the free vocabulary instead: python3 tools/build_vocab.py (JMdict + Tatoeba).
+This script is kept only for your own study with books you own. Its output (words, examples and audio from the
+books) is copyrighted: never show a site built with it to other people. Run it through build_vocab.py:
 
-    python tools/build_content.py --n3-cd "../books/tango/N3 Tango 2000/N3 Tango 2000_CD" --n2-cd "../books/tango/N2 Tango 2500/N2 Tango 2500_CD"
+    python3 tools/build_vocab.py --private-tango --n3-cd "../books/tango/N3 Tango 2000/N3 Tango 2000_CD" --n2-cd "../books/tango/N2 Tango 2500/N2 Tango 2500_CD"
+
+and go back to the free vocabulary with:  python3 tools/build_vocab.py
 """
 import argparse
 import json

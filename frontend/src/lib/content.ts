@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react';
-import type { Level, LevelId, Word } from './types';
+import type { Level, LevelId, TransLang, Word } from './types';
 
 const BASE = import.meta.env.BASE_URL + 'content/';
 
 let levelsPromise: Promise<Level[]> | null = null;
+/** 'free' = JMdict + Tatoeba (tools/build_vocab.py), 'tango' = the private build from the paid books */
+export let contentSource: 'free' | 'tango' = 'tango';
 const wordsPromises: Partial<Record<LevelId, Promise<Word[]>>> = {};
 
 export function loadLevels(): Promise<Level[]> {
   levelsPromise ??= fetch(BASE + 'levels.json').then((r) => {
     if (!r.ok) throw new Error('content missing');
-    return r.json().then((d) => d.levels as Level[]);
+    return r.json().then((d) => {
+      contentSource = d.source === 'free' ? 'free' : 'tango';
+      return d.levels as Level[];
+    });
   });
   return levelsPromise;
 }
@@ -46,7 +51,20 @@ export const useLevels = () => useAsync(loadLevels, []);
 export const useWords = (level: LevelId | undefined) =>
   useAsync(() => (level ? loadWords(level) : Promise.resolve([] as Word[])), [level]);
 export const useAllWords = () =>
-  useAsync(() => Promise.all([loadWords('N3'), loadWords('N2')]).then((a) => a.flat()), []);
+  useAsync(() => loadLevels().then((lv) => Promise.all(lv.map((l) => loadWords(l.id)))).then((a) => a.flat()), []);
+
+/** Word ids of a level are `${prefix}0001`…; the prefix keeps progress of different word lists apart. */
+export const idPrefix = (lv: Pick<Level, 'id' | 'idPrefix'>) => lv.idPrefix ?? `${lv.id}-`;
+
+/** The device voice always gets kana: the word's reading, and the example's reading made by tools/build_vocab.py. */
+export const wordSound = (w: Word) => ({ path: w.audio.word, text: w.reading, exact: true });
+export const exampleSound = (w: Word) => ({ path: w.audio.example, text: w.ex.kana || w.ex.ja, exact: !!w.ex.kana });
+
+/** If the text in `lang` is a stand-in from another language, return that language ("ru"), else null. */
+export function fallbackLang(w: Word, field: 'tr' | 'ex', lang: TransLang): string | null {
+  const f = w.fb?.find((x) => x.startsWith(`${field}.${lang}:`));
+  return f ? f.split(':')[1] : null;
+}
 
 export function findSection(levels: Level[], key: string) {
   for (const lv of levels)
@@ -56,7 +74,9 @@ export function findSection(levels: Level[], key: string) {
 }
 
 /** Return [before, match, after] so the studied word can be highlighted inside its example sentence. */
-export function splitHighlight(sentence: string, word: string): [string, string, string] {
+export function splitHighlight(sentence: string, word: string, exact?: string): [string, string, string] {
+  const at = exact ? sentence.indexOf(exact) : -1;
+  if (exact && at >= 0) return [sentence.slice(0, at), exact, sentence.slice(at + exact.length)];
   const clean = word.replace(/（.*?）|\(.*?\)|〜|～/g, '');
   for (let len = clean.length; len >= 1; len--) {
     const part = clean.slice(0, len);

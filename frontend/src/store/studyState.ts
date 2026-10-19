@@ -30,6 +30,7 @@ export interface Card {
   front: string;
   back: string;
   example?: string;
+  reading?: string; // the front in kana — the device voice reads it without misreading kanji
   ref: { book: string; unit: string; page?: number; track?: string; file?: string; skill?: Skill };
   sched: Schedule;
   created: number;

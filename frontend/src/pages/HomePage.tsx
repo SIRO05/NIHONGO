@@ -4,19 +4,23 @@ import { ProgressBar } from '@/components/ProgressBar';
 import { useActivity } from '@/hooks/studyTimer';
 import { useMyStats } from '@/hooks/useMyStats';
 import { useT } from '@/i18n';
-import { useLevels } from '@/lib/content';
+import { idPrefix, useLevels } from '@/lib/content';
 import { formatDuration } from '@/lib/format';
+import type { Level } from '@/lib/types';
 import { MODULES } from '@/modules/registry';
 import { TodayPanel } from '@/modules/textbooks/TodayPanel';
 import { useAuth } from '@/store/auth';
 import { useProgress } from '@/store/progress';
 
+const KANJI_BG: Record<string, string> = { N5: '言', N4: '話', N3: '語', N2: '彙', N1: '辞' };
+
 export function useLevelProgress() {
   const items = useProgress((s) => s.items);
-  return (level: string) => {
+  return (level: Level) => {
     let known = 0, learning = 0;
+    const prefix = idPrefix(level);
     for (const [id, c] of Object.entries(items)) {
-      if (!id.startsWith(level + '-')) continue;
+      if (!id.startsWith(prefix)) continue;
       if (c.status === 'known') known++;
       else if (c.status === 'learning') learning++;
     }
@@ -32,11 +36,11 @@ export function LevelCards() {
   return (
     <div className="grid cols-2">
       {levels.data.map((lv) => {
-        const p = prog(lv.id);
+        const p = prog(lv);
         return (
           <Link key={lv.id} to={`/level/${lv.id}`} className={`lv-${lv.id}`}>
             <div className="level-hero sec-card">
-              <span className="kanji-bg">{lv.id === 'N3' ? '語' : '彙'}</span>
+              <span className="kanji-bg">{KANJI_BG[lv.id]}</span>
               <div style={{ fontSize: 13, opacity: 0.85, fontWeight: 600 }}>JLPT</div>
               <div style={{ fontSize: 44, fontWeight: 800, lineHeight: 1 }}>{lv.id}</div>
               <div className="jp" style={{ fontWeight: 600 }}>{lv.book.title}</div>

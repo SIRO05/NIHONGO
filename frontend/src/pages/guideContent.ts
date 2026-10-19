@@ -11,7 +11,7 @@ const ru: GuideSection[] = [
     'Главная страница показывает время занятий за сегодня, карточки к повторению и кнопку «Продолжить» — последний открытый урок.',
   ] },
   { icon: '語', title: 'Словарь (слова и кандзи)', items: [
-    'Уровень (N3 / N2) → глава → раздел, как в книгах «N3単語2000» и «N2単語2500».',
+    'Уровень (N5…N1) → глава (существительные, глаголы, прилагательные…) → раздел из ~20 слов, частые слова первыми. Слова и переводы — из свободного словаря JMdict, примеры — из Tatoeba; 🔊 читает голос вашего устройства.',
     '«Карточки»: нажмите на карточку, чтобы перевернуть; 🔊 — произношение; отмечайте «знаю» / «учу». В профиле можно выбрать, что показывать на лицевой стороне.',
     '«Список» — все слова раздела с переводом; «Тест» — 4 вида вопросов: слово → значение, значение → слово, чтение, аудио → слово.',
   ], link: ['/levels', 'Открыть словарь'] },
@@ -67,7 +67,7 @@ const en: GuideSection[] = [
     'Home shows today’s study time, cards due for review and “Continue” — the last lesson you opened.',
   ] },
   { icon: '語', title: 'Vocabulary (words and kanji)', items: [
-    'Level (N3 / N2) → chapter → section, as in the books “N3単語2000” and “N2単語2500”.',
+    'Level (N5…N1) → chapter (nouns, verbs, adjectives…) → section of ~20 words, frequent words first. Words and translations come from the free JMdict dictionary, examples from Tatoeba; 🔊 uses your device’s voice.',
     '“Cards”: click a card to flip it, 🔊 plays the word, mark “known” / “learning”. Choose what is shown on the front in your profile.',
     '“List” — all words of the section with translations; “Quiz” — 4 question types: word → meaning, meaning → word, reading, audio → word.',
   ], link: ['/levels', 'Open vocabulary'] },
@@ -123,7 +123,7 @@ const uz: GuideSection[] = [
     'Bosh sahifada bugungi vaqt, takrorlanadigan kartochkalar va «Davom ettirish» — oxirgi ochilgan dars.',
   ] },
   { icon: '語', title: 'Lug‘at (so‘zlar va kanji)', items: [
-    'Daraja (N3 / N2) → bob → bo‘lim, «N3単語2000» va «N2単語2500» kitoblaridagidek.',
+    'Daraja (N5…N1) → bob (otlar, fe’llar, sifatlar…) → ~20 so‘zli bo‘lim, ko‘p ishlatiladigan so‘zlar birinchi. So‘zlar va tarjimalar bepul JMdict lug‘atidan, misollar Tatoebadan; 🔊 qurilmangiz ovozi bilan o‘qiydi.',
     '«Kartochkalar»: aylantirish uchun bosing, 🔊 — talaffuz, «bilaman» / «o‘rganyapman» deb belgilang.',
     '«Ro‘yxat» — bo‘limdagi barcha so‘zlar; «Test» — 4 xil savol: so‘z → ma’no, ma’no → so‘z, o‘qilish, audio → so‘z.',
   ], link: ['/levels', 'Lug‘atni ochish'] },
@@ -179,7 +179,7 @@ const ja: GuideSection[] = [
     'ホームには今日の学習時間、復習カード、「続ける」（最後に開いた課）が表示されます。',
   ] },
   { icon: '語', title: '語彙（単語・漢字）', items: [
-    'レベル（N3／N2）→ 章 → セクション。『N3単語2000』『N2単語2500』と同じ構成です。',
+    'レベル（N5〜N1）→ 章（名詞・動詞・形容詞など）→ 約20語のセクション。よく使う語から並んでいます。単語と訳は無料の辞書 JMdict、例文は Tatoeba から。🔊は端末の音声で読み上げます。',
     '「カード」：クリックで裏返し、🔊 で発音、「覚えた」／「学習中」を記録。',
     '「リスト」と「テスト」（意味・逆・読み・音声の4種類）。',
   ], link: ['/levels', '語彙を開く'] },
