@@ -1,0 +1,4 @@
+# Optional: text recognition (OCR) of scanned books — the import makes word/kanji cards from it.
+# Works offline after the first run (the Japanese model is downloaded once). Not for Termux: run the site on a computer.
+rapidocr==3.10.0
+onnxruntime==1.31.0

@@ -24,6 +24,7 @@ export interface Word {
   fb?: string[]; // texts shown in another language: "tr.uz:ru" = no Uzbek translation, Russian shown
   src?: { jmdict: number; tatoeba?: number };
   credit?: string; // who recorded the example, license
+  amb?: boolean; // this spelling has several readings in JMdict (汚れ よごれ/けがれ): see modules/importer/cards.ts
 }
 
 export interface Section {

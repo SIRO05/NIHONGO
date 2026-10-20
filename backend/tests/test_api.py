@@ -37,6 +37,28 @@ def test_progress_latest_wins(client, make_user):
     assert client.get('/api/me/stats', headers=h).json()['progress'] == {'N3': {'known': 1, 'learning': 0}, 'N2': {'known': 0, 'learning': 1}}
 
 
+def test_old_word_ids_move_to_their_word(client, make_user):
+    """N1-j0647 was 乳; after 36 junk rows were removed the position changed, the mark must stay on 乳."""
+    from app.db import SessionLocal
+    from app.legacy_ids import migrate_progress
+    from app.models import CardProgress, User
+    h = make_user('legacy@example.com')
+    now = datetime.now(timezone.utc)
+    rows = client.put('/api/progress', headers=h, json=[
+        {'word_id': 'N1-j0647', 'status': 'known', 'updated_at': now.isoformat()},
+        {'word_id': 'N1-j2228', 'status': 'known', 'updated_at': now.isoformat()},  # 頃 けい — removed
+    ]).json()
+    assert [(r['word_id'], r['status']) for r in rows] == [('N1-w1464980', 'known')]
+    assert client.post('/api/progress/legacy-ids', json=['N1-j0647', 'N1-j2228', 'N3-0001']).json() == \
+        {'N1-j0647': 'N1-w1464980', 'N1-j2228': '', 'N3-0001': 'N3-0001'}
+    with SessionLocal() as db:  # rows written by an older server are renamed on startup
+        uid = db.query(User).filter_by(email='legacy@example.com').one().id
+        db.add(CardProgress(user_id=uid, word_id='N1-j2229', status='learning', updated_at=now))  # 溝 → みぞ
+        db.commit()
+        assert migrate_progress(db) == 1
+        assert {p.word_id for p in db.query(CardProgress).filter_by(user_id=uid)} == {'N1-w1464980', 'N1-w1578720'}
+
+
 def test_teacher_groups_flow(client, make_user):
     teacher = make_user('teacher@example.com', name='Sensei')
     student = make_user('student@example.com', name='Taro')

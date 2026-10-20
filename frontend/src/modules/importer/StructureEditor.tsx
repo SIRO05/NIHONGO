@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useT, type TKey } from '@/i18n';
 import { CATEGORIES, LEVELS, SKILLS, type Book, type BookGroup, type Skill, type Track, type Unit } from '@/lib/books';
 import { clock } from '@/lib/format';
+import { ImageViewer } from '@/components/Zoom';
 
 /**
  * Editor of a book's structure: title/level/section, groups → lessons → PDF pages, skills, audio per lesson,
@@ -139,16 +140,10 @@ export function StructureEditor({ book, onChange, thumb }: { book: Book; onChang
           }} />
       </div>
 
-      {preview && (
-        <div className="modal-back" onClick={() => setPreview(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="row"><b>{t('unit.page', { n: preview.page })}</b><div className="spacer" />
-              <button className="btn sm" disabled={preview.page <= 1} onClick={() => show(preview.page - 1)}>←</button>
-              <button className="btn sm" disabled={preview.page >= n} onClick={() => show(preview.page + 1)}>→</button>
-              <button className="btn sm" onClick={() => setPreview(null)}>✕</button></div>
-            <img src={preview.url} alt="" style={{ width: '100%', borderRadius: 8, border: '1px solid var(--line)', background: '#fff' }} />
-          </div>
-        </div>
+      {preview && ( // the shared full-screen viewer: the page fits the screen, the buttons stay on top, zoom with fingers
+        <ImageViewer src={preview.url} label={t('unit.page', { n: preview.page })} onClose={() => setPreview(null)}
+          onPrev={preview.page > 1 ? () => void show(preview.page - 1) : undefined}
+          onNext={preview.page < n ? () => void show(preview.page + 1) : undefined} />
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 import type { AIBook } from '@/lib/imports';
-import type { Book, BookGroup, Category, Skill, Track, Unit } from '@/lib/books';
+import { isSkill, type Book, type BookGroup, type Category, type Skill, type Track, type Unit } from '@/lib/books';
 import type { OutlineItem, PageText } from './pdf';
 
 /**
@@ -19,10 +19,10 @@ export interface Source {
   title?: string; // PDF metadata
   audio: { id: string; name: string; duration: number; segments: [number, number][]; file: string }[];
 }
-export type Method = 'outline' | 'headings' | 'chunks' | 'ai';
+export type Method = 'outline' | 'headings' | 'chunks' | 'ai' | 'words';
 export interface Report {
   method: Method; scanned: boolean; units: number; tocPages: number[];
-  tracks: number; tracksPlaced: number; answerPages?: [number, number]; guidePages?: [number, number]; aiNotes?: string;
+  tracks: number; tracksPlaced: number; answerPages?: [number, number]; guidePages?: [number, number]; aiNotes?: string; aiWarnings?: string[]; words?: number;
 }
 
 // ---------------------------------------------------------------- numbers
@@ -67,7 +67,9 @@ const CAT_WORDS: [Category, RegExp][] = [
   ['grammar', /文法|ぶんぽう|grammar|bunpou|bunpo/i],
   ['reading', /読解|どっかい|reading|dokkai/i],
   ['listening', /聴解|ちょうかい|聞く|listening|choukai/i],
-  ['exam', /模試|模擬|試験|問題集|問題例|mondai|もんだい|practice test|mock|jlpt|語彙|漢字|単語|goi|kanji|tango/i],
+  // word and kanji books before tests: "日本語能力試験N3単語" is a word book (a tie keeps the earlier entry)
+  ['vocab', /語彙|ごい|漢字|かんじ|単語|たんご|goi|kanji|tango|vocabulary/i],
+  ['exam', /模試|模擬|試験|問題集|問題例|mondai|もんだい|practice test|mock|jlpt/i],
 ];
 export function guessLevel(text: string): string {
   const m = /[NＮ]\s?([1-5１-５])/.exec(text);
@@ -86,7 +88,7 @@ const skillsFor = (title: string, cat: Category): Skill[] => {
   if (/読解|reading/i.test(title)) s.push('reading');
   if (/聴解|聞|listening/i.test(title)) s.push('listening');
   if (s.length) return s;
-  return cat === 'exam' ? ['grammar', 'reading'] : [cat];
+  return isSkill(cat) ? [cat] : ['grammar', 'reading'];
 };
 
 function findSection(pages: PageText[], from: number, re: RegExp): number | null {
@@ -288,7 +290,7 @@ export function analyze(src: Source): { book: Book; report: Report } {
     pageCount: n, pageRatio: Math.round(src.pageRatio * 10000) / 10000, answerPages, groups,
     guide: g.pages ? { pages: g.pages, tips: g.tips } : undefined, source: 'import',
   };
-  if (!book.skills.length) book.skills = [category === 'exam' ? 'reading' : category];
+  if (!book.skills.length) book.skills = [isSkill(category) ? category : 'reading'];
   return { book, report: { method, scanned, units: units.length, tocPages: found?.toc ?? [], tracks: src.audio.length, tracksPlaced: placed, answerPages, guidePages: g.pages } };
 }
 
@@ -362,5 +364,5 @@ export function mergeAI(draft: Book, ai: AIBook, src: Source): { book: Book; rep
     guide: { ...draft.guide, summary: ai.method.summary, steps: ai.method.steps, schedule: ai.method.schedule },
   };
   if (!book.skills.length) book.skills = draft.skills;
-  return { book, report: { method: 'ai', units: all.length, aiNotes: ai.notes } };
+  return { book, report: { method: 'ai', units: all.length, aiNotes: ai.notes, aiWarnings: ai.warnings ?? [] } };
 }

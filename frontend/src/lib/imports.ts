@@ -2,7 +2,7 @@ import { api, API_BASE, ApiError, getToken } from './api';
 import { invalidateLibrary, type Book, type BookSummary } from './books';
 
 /** API of imported textbooks (backend/app/routers/imports.py). */
-export interface ImportStatus { ai: boolean; quotaMb: number; usedMb: number; inbox: boolean; inboxPath: string }
+export interface ImportStatus { ai: boolean; ocr?: boolean; quotaMb: number; usedMb: number; inbox: boolean; inboxPath: string }
 export interface InboxFile { name: string; size: number }
 
 export const importStatus = () => api<ImportStatus>('/imports/status');
@@ -13,6 +13,11 @@ export const patchImport = (id: string, body: { share?: 'private' | 'class'; sta
   api<BookSummary>(`/imports/${id}`, { method: 'PATCH', body }).finally(invalidateLibrary);
 export const deleteImport = (id: string) => api(`/imports/${id}`, { method: 'DELETE' }).finally(invalidateLibrary);
 export const inboxFiles = () => api<InboxFile[]>('/imports/inbox/files');
+/** Text recognition of a saved scanned book (server, app/ocr.py): start it, then poll the progress. */
+export interface OcrStatus { done: number; total: number; error: string; running: boolean }
+export const startOcr = (id: string) => api<OcrStatus>(`/imports/${id}/ocr`, { method: 'POST' });
+export const ocrStatus = (id: string) => api<OcrStatus>(`/imports/${id}/ocr`);
+export const bookFile = <T>(id: string, path: string) => api<T>(`/imports/${id}/files/${path}`);
 
 /** The session cookie lets <img>/<audio> tags load files of imported books (they cannot send the token). */
 export function openFileSession() {
@@ -49,6 +54,7 @@ export interface AIBook {
   groups: { title: string; units: { label: string; title: string; first_page: number; last_page: number; skills: string[]; points: string[]; tracks: string[] }[] }[];
   method: { summary: string; steps: string[]; schedule: string };
   notes: string;
+  warnings?: string[]; // what the server's check against the book still found after Claude corrected itself
 }
 export const analyzeWithAI = (digest: string, images: { page: number; data: string }[], lang: string) =>
   api<AIBook>('/imports/analyze', { body: { digest, images, lang } });

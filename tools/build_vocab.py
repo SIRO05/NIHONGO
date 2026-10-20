@@ -12,6 +12,7 @@ Sources (all free, attribution required — see ../books/SOURCES.md and the site
                                           which words belong to which level (unofficial: official lists do not exist)
   Tatoeba (CC BY 2.0 FR)                  example sentences + RU/EN/UZ translations; jpn_indices = which word is in which
                                           sentence (checked by people); recordings only with a reuse license
+  KANJIDIC2 (EDRDG, CC BY-SA 4.0)         kanji readings and meanings → content/kanji.json (kanji cards of imported books)
 
 The old build from the paid books N3/N2 Tango is still here for PRIVATE use (do not publish):
     python3 tools/build_vocab.py --private-tango --n3-cd "..." --n2-cd "..."
@@ -45,6 +46,7 @@ JLPT_COMMIT = 'b062d4e38c4bdd0950ae1d4ec55f04b176182e03'  # pinned, so the word 
 TATOEBA = 'https://downloads.tatoeba.org/exports'
 FILES = {  # path under --data → where --download gets it
     'JMdict.gz': 'http://ftp.edrdg.org/pub/Nihongo/JMdict.gz',
+    'kanjidic2.xml.gz': 'http://www.edrdg.org/kanjidic/kanjidic2.xml.gz',
     **{f'jlpt/n{i}.csv': f'https://raw.githubusercontent.com/stephenmk/yomitan-jlpt-vocab/{JLPT_COMMIT}/original_data/n{i}.csv'
        for i in range(1, 6)},
     'tatoeba/jpn_sentences.tsv.bz2': f'{TATOEBA}/per_language/jpn/jpn_sentences.tsv.bz2',
@@ -572,7 +574,10 @@ def build(args):
             die(f'JMdict {w["seq"]} ({word}): нет английского перевода')
         if not overlap(w['waller'], ' '.join(g for s in e['senses'] if s['lang'] == 'eng' for g in s['gloss'])):
             suspicious.append(f'{w["level"]}\t{w["seq"]}\t{word}\t{reading}\t{w["waller"]}\t{en}')
-        words.append({'w': w, 'word': word, 'reading': reading, 'en': en, 'ru': ru, 'uz': uz, 'senses': en_senses,
+        # several readings for this spelling in JMdict (汚れ よごれ/けがれ, 上る のぼる/あがる): the card maker of imported
+        # books then needs the furigana printed in the book to know which word it is
+        amb = has_kanji(word) and len({r for s in forms.get(word, ()) for r in readings.get(s, ())}) > 1
+        words.append({'w': w, 'word': word, 'reading': reading, 'en': en, 'ru': ru, 'uz': uz, 'senses': en_senses, 'amb': amb,
                       'pos': word_pos(e['senses']), 'band': freq_band(e, word), 'count': len(by_word[w['seq']])})
 
     check = ROOT / '.work' / 'vocab_check.tsv'
@@ -704,13 +709,14 @@ def build(args):
                                   'en': ' · '.join(short(x['en']) for x in head) + ' …',
                                   'ru': ' · '.join(short(x['ru'] or x['en']) for x in head) + ' …',  # noqa: E501
                                   'uz': ' · '.join(short(x['uz'] or x['ru'] or x['en']) for x in head) + ' …'}})
-        levels.append({'id': lv, 'idPrefix': f'{lv}-j', 'count': len(recs), 'chapters': chapters,
+        levels.append({'id': lv, 'idPrefix': f'{lv}-w', 'count': len(recs), 'chapters': chapters,
                        'book': {'title': f'JLPT {lv} 単語', 'title_en': f'JLPT {lv} vocabulary · JMdict + Tatoeba (free)',
                                 'author': 'JLPT list: Jonathan Waller (tanos.co.uk, CC BY) · JMdict ids: stephenmk/yomitan-jlpt-vocab',
                                 'publisher': 'EDRDG JMdict (CC BY-SA 4.0) · Tatoeba (CC BY 2.0 FR)'}})
         out[lv] = recs
     validate(levels, out)
     write(levels, out)
+    build_kanji(data)
 
 
 def make_word(x, lv, num, chapter, section, key):
@@ -726,8 +732,9 @@ def make_word(x, lv, num, chapter, section, key):
         return ''
 
     ex = x.get('ex')
+    # the id is the JMdict entry, not the position: progress stays on its word when the lists change
     rec = {
-        'id': f'{lv}-j{num:04d}', 'level': lv, 'num': num, 'chapter': chapter, 'section': section, 'sectionKey': key,
+        'id': f'{lv}-w{x["w"]["seq"]}', 'level': lv, 'num': num, 'chapter': chapter, 'section': section, 'sectionKey': key,
         'word': x['word'], 'reading': x['reading'], 'hasKanji': has_kanji(x['word']),
         'tr': {'en': x['en'], 'ru': pick('tr.ru', x['ru'], ('en', x['en'])),
                'uz': pick('tr.uz', x['uz'], ('ru', x['ru']), ('en', x['en']))},
@@ -746,9 +753,38 @@ def make_word(x, lv, num, chapter, section, key):
         if ex.get('audio'):
             rec['audio']['example'] = ex['audio']
             rec['credit'] = ex['credit']
+    if x.get('amb'):
+        rec['amb'] = True
     if fb:
         rec['fb'] = fb
     return rec
+
+
+def build_kanji(data):
+    """content/kanji.json: readings and English meanings of the common kanji, for the kanji cards that the import
+    makes from kanji books (the cards' example words and their RU/UZ translations come from the vocabulary)."""
+    path = data / 'kanjidic2.xml.gz'
+    if not path.is_file():
+        log(f'{path.name} not found — kanji cards of imported books will have no readings (python3 tools/build_vocab.py --download)')
+        return
+    out = {}
+    with gzip.open(path, 'rb') as f:
+        for _, el in ET.iterparse(f):
+            if el.tag != 'character':
+                continue
+            misc = el.find('misc')
+            grade, jlpt, freq = (misc.findtext(t) for t in ('grade', 'jlpt', 'freq'))
+            if grade or jlpt or freq:  # the ~2500 kanji in use; rare ones are left out
+                rm = el.find('reading_meaning/rmgroup')
+                rd = lambda t: [r.text for r in rm.findall('reading') if r.get('r_type') == t] if rm is not None else []  # noqa: E731
+                out[el.findtext('literal')] = {
+                    'on': rd('ja_on'), 'kun': rd('ja_kun'),
+                    'en': [m.text for m in rm.findall('meaning') if m.get('m_lang') is None][:4] if rm is not None else [],
+                    'strokes': int(misc.findtext('stroke_count') or 0), 'grade': int(grade or 0), 'jlpt': int(jlpt or 0),
+                }
+            el.clear()
+    (OUT / 'kanji.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    log(f'kanji: {len(out)} → {OUT / "kanji.json"}')
 
 
 CYRILLIC = re.compile(r'[\u0400-\u04ff]')

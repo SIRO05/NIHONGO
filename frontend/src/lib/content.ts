@@ -28,7 +28,7 @@ export function loadWords(level: LevelId): Promise<Word[]> {
 }
 
 export function audioUrl(path: string): string {
-  return BASE + path;
+  return path.startsWith('/') || path.includes('://') ? path : BASE + path; // imported books: an API address
 }
 
 type Async<T> = { data: T | null; error: boolean };

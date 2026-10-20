@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import get_db
+from ..legacy_ids import new_id
 from ..models import ACTIVITIES, CardProgress, QuizResult, TimeLog, User
 from ..schemas import HeartbeatIn, ProgressItem, QuizResultIn, QuizResultOut
 from ..security import current_user
@@ -29,6 +30,13 @@ def put_progress(items: list[ProgressItem], user: User = Depends(current_user), 
     """Upsert progress; for each word the most recently updated version wins (lets guests sync after login)."""
     if len(items) > 5000:
         raise HTTPException(413, 'Too many items')
+    # a device that still has old position-based ids ("N1-j0647") sends them: store them under the word's own id
+    renamed = {}
+    for it in items:
+        wid = new_id(it.word_id)
+        if wid and (wid not in renamed or _aware(it.updated_at) > _aware(renamed[wid].updated_at)):
+            renamed[wid] = it.model_copy(update={'word_id': wid})
+    items = list(renamed.values())
     existing = {p.word_id: p for p in db.scalars(select(CardProgress).where(
         CardProgress.user_id == user.id, CardProgress.word_id.in_([i.word_id for i in items])))}
     for it in items:
@@ -39,6 +47,14 @@ def put_progress(items: list[ProgressItem], user: User = Depends(current_user), 
             p.status, p.correct, p.wrong, p.updated_at = it.status, it.correct, it.wrong, it.updated_at
     db.commit()
     return db.scalars(select(CardProgress).where(CardProgress.user_id == user.id)).all()
+
+
+@router.post('/progress/legacy-ids')
+def legacy_ids(ids: list[str]) -> dict[str, str]:
+    """For guests (no account): the current id of each old word id; '' = the word was removed."""
+    if len(ids) > 10000:
+        raise HTTPException(413, 'Too many ids')
+    return {i: new_id(i) or '' for i in ids}
 
 
 @router.post('/time/heartbeat')

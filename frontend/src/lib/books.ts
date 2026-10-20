@@ -6,11 +6,13 @@ export type Skill = 'grammar' | 'reading' | 'listening';
 export const SKILLS: Skill[] = ['grammar', 'reading', 'listening'];
 export const LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'] as const;
 /** Every book belongs to exactly one library section. */
-export type Category = Skill | 'exam';
-export const CATEGORIES: Category[] = ['grammar', 'reading', 'listening', 'exam'];
+export type Category = Skill | 'exam' | 'vocab';
+export const CATEGORIES: Category[] = ['grammar', 'reading', 'listening', 'vocab', 'exam'];
+/** Grammar, reading and listening books have their own study section; mock tests and word books live in the library. */
+export const isSkill = (c: Category | undefined): c is Skill => !!c && c !== 'exam' && c !== 'vocab';
 /** Where a book lives in the site: its section page and the nav label key. */
 export const sectionOf = (b: { category?: Category }) =>
-  !b.category || b.category === 'exam' ? { to: '/library', label: 'nav.library' } : { to: `/study/${b.category}`, label: `nav.${b.category}` };
+  !isSkill(b.category) ? { to: '/library', label: 'nav.library' } : { to: `/study/${b.category}`, label: `nav.${b.category}` };
 
 export interface Track {
   id: string; // "01-02"
@@ -35,6 +37,24 @@ export interface Unit {
   answerPages?: [number, number];
   points?: string[]; // grammar patterns taught in this lesson (from the book's contents)
   answerKey?: { q: string; a: string }[]; // official answer key → automatic checking
+  words?: BookWord[]; // word books (Tango…): from the word list attached at import (modules/importer/wordlist.ts)
+}
+
+/** One word of a word book. Times are seconds inside the lesson's audio track: the word alone, the example alone. */
+export interface BookWord {
+  n: number; // number in the book
+  w: string;
+  r: string; // reading in kana
+  tr: Partial<Record<'en' | 'ru' | 'uz', string>>;
+  ex?: Partial<Record<'ja' | 'en' | 'ru' | 'uz', string>>;
+  track?: string; // id of the lesson's audio track
+  wt?: [number, number];
+  et?: [number, number];
+  page?: number;
+  auto?: boolean; // made by the card maker (modules/importer/cards.ts), made again on request; a word list's stay
+  dict?: string; // the dictionary word it was made from
+  audio?: { word: string; example: string; approx?: boolean; kana?: string }; // the dictionary's audio files
+  kanji?: { strokes: number }; // a kanji card
 }
 
 export interface BookGroup { title: string; units: Unit[] }

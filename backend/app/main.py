@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from .config import get_settings
 from .db import Base, SessionLocal, engine
+from .legacy_ids import migrate_progress
 from .models import User
 from .routers import admin, auth, groups, imports, library, state, study
 from .security import hash_password
@@ -24,6 +25,7 @@ def init_db():
                 db.commit()
     with SessionLocal() as db:
         imports.cleanup_orphans(db)
+        migrate_progress(db)  # old position-based word ids → stable ids
 
 
 @asynccontextmanager

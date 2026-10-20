@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Loading } from '@/components/Loading';
 import { useActivity } from '@/hooks/studyTimer';
+import { CardMaker } from '@/modules/importer/CardMaker';
+import { OldMarks } from '@/modules/importer/OldMarks';
 import { useT, type TKey } from '@/i18n';
 import { patchImport } from '@/lib/imports';
-import { bookAsset, CATEGORIES, invalidateLibrary, LEVELS, SKILLS, sectionOf, useBook, useHiddenBooks, useLibrary, type BookSummary, type Skill } from '@/lib/books';
+import { bookAsset, CATEGORIES, invalidateLibrary, isSkill, LEVELS, SKILLS, sectionOf, useBook, useHiddenBooks, useLibrary, type BookSummary, type Skill } from '@/lib/books';
 import { useAuth } from '@/store/auth';
 import { useStudy, type LastVisit, type UnitState } from '@/store/studyState';
 
@@ -25,7 +27,7 @@ function useBookProgress() {
 function BookCard({ b, hidden }: { b: BookSummary; hidden?: boolean }) {
   const t = useT();
   const prog = useBookProgress()(b.id);
-  const skill = b.category && b.category !== 'exam' ? `?skill=${b.category}` : '';
+  const skill = isSkill(b.category) ? `?skill=${b.category}` : '';
   return (
     <Link to={`/book/${b.id}${skill}`} className="card book-card" style={hidden ? { opacity: 0.55 } : undefined}>
       {b.cover && <img className="book-cover" src={bookAsset(b.id, b.cover)} alt="" loading="lazy" />}
@@ -161,7 +163,7 @@ export function AllBooksPage() {
               <div className="row">
                 <h2>{t(`cat.${c}` as TKey)} <span className="muted small">· {list.length}</span></h2>
                 <div className="spacer" />
-                {c !== 'exam' && <Link to={`/study/${c}`} className="btn sm ghost">{t('lib.openSection')} →</Link>}
+                {isSkill(c) && <Link to={`/study/${c}`} className="btn sm ghost">{t('lib.openSection')} →</Link>}
               </div>
               <p className="muted small" style={{ margin: 0 }}>{t(`cat.${c}.desc` as TKey)}</p>
               <div className="grid cols-2">{list.map((b) => <BookCard key={b.id} b={b} hidden={hiddenSet.has(b.id)} />)}</div>
@@ -181,7 +183,7 @@ export function BookPage() {
   const items = useStudy((s) => s.items);
   const urlSkill = params.get('skill') as Skill | null;
   const cat = book.data?.category;
-  const linkSkill = urlSkill ?? (cat && cat !== 'exam' ? cat : null); // exam books: each part opens with its own skill
+  const linkSkill = urlSkill ?? (isSkill(cat) ? cat : null); // exam and word books: each part opens with its own skill
   const skill = linkSkill ?? book.data?.skills[0] ?? 'grammar';
   useActivity(skill);
   if (!book.data) return <Loading error={book.error} />;
@@ -207,6 +209,8 @@ export function BookPage() {
           <div className="bar" style={{ maxWidth: 360 }}><span className="known" style={{ width: `${(done / Math.max(1, total)) * 100}%` }} /></div>
           <div className="small muted">{t('book.progress', { done, total })}</div>
           {b.source === 'import' && b.mine && <ImportOwnerTools bookId={b.id} share={b.share} />}
+          {b.source === 'import' && b.category === 'vocab' && <OldMarks bookId={b.id} book={b} />}
+          {b.source === 'import' && b.mine && <CardMaker bookId={b.id} book={b} onDone={() => setTimeout(() => location.reload(), 1500)} />}
         </div>
       </div>
       {b.groups.map((g, gi) => (

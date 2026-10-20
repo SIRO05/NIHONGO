@@ -1,3 +1,4 @@
+import { WordBookList } from '@/modules/textbooks/WordBookPages';
 import { Link } from 'react-router-dom';
 import { GuestHint } from '@/components/GuestHint';
 import { ProgressBar } from '@/components/ProgressBar';
@@ -113,6 +114,7 @@ export function LevelsPage() {
     <div className="stack" style={{ gap: 24 }}>
       <h1>{t('nav.levels')}</h1>
       <LevelCards />
+      <WordBookList />
       <ProgressBarLegend />
     </div>
   );

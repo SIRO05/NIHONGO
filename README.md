@@ -27,6 +27,7 @@ nihongo-app/
 │   └── tests/
 ├── tools/
 │   ├── build_vocab.py     собирает свободный словарь N5–N1 → frontend/public/content/ (только stdlib, есть в Termux)
+│   ├── tango_words.py     ЧАСТНОЕ: списки слов Tango N3/N2 (.tsv) для импорта книги слов
 │   ├── build_tts.py       озвучка слов и примеров (Open JTalk → mp3), запускается из build_vocab.py
 │   ├── vocab_fixes.tsv    ваши ручные исправления словаря (переводы, примеры, UZ) — в git
 │   ├── build_content.py   ЧАСТНОЕ: старый словарь из платных книг Tango (не публиковать)
@@ -169,6 +170,23 @@ cd backend
 - **Аудио словаря**: `components/AudioButton.tsx` играет файл, если он есть (Open JTalk `audio/tts/`, запись Tatoeba
   или частная сборка Tango), иначе читает текст голосом устройства (`speechSynthesis`, ja-JP); нет японского голоса —
   подсказка, как поставить.
+- **Id слов словаря** — номер статьи JMdict (`N1-w1464980`), не позиция: прогресс не съезжает при изменении
+  списков. Старые позиционные id (`N1-j0647`) переводит `backend/app/legacy_ids.py` (при старте, в `PUT /progress`,
+  для гостей — `POST /progress/legacy-ids`).
+- **Книги слов** (Tango…): к импорту добавляется список слов `.tsv` (`modules/importer/wordlist.ts`) → уроки из списка,
+  `Unit.words`; в уроке вкладка «Слова» (`modules/textbooks/WordsPanel.tsx`, адаптер `lib/bookWords.ts`) — те же
+  карточки/список/тест, что в словаре; звук — отрезок дорожки диска через media fragment `#t=начало,конец`.
+  Прогресс — `<id книги>-<номер слова>`; старые отметки частной сборки (`N3-0027`) переносятся кнопкой после импорта.
+  `tools/tango_words.py` делает списки для Tango N3/N2 из `content-src/` (частные данные, не в git).
+- **Карточки книг слов/канджи** (`modules/importer/cards.ts`, `CardMaker.tsx`): текст страниц (PDF или OCR сервера —
+  `backend/app/ocr.py`, RapidOCR, `requirements-ocr.txt`, `ocr.json` книги) → слова из проверенного словаря, найденные
+  на страницах урока; написание с несколькими чтениями (`amb` в словаре, `build_vocab.py`) — только при подтверждении
+  фуриганой; канджи — крупные заголовочные иероглифы + `content/kanji.json` (KANJIDIC2). Id карточки = JMdict / код символа.
+  Прогресс общий со словарём: `bookWordId()` (`lib/bookWords.ts`) даёт слову книги id словаря, если совпадают написание и
+  чтение (`dictIndex`), старые id книги переносит `useShareMarks` (`modules/textbooks/wordbook.ts`). В «Словаре» —
+  блок «Мои книги слов» и страницы `/wordbook/:bookId(/:unitId)` (`WordBookPages.tsx`).
+- **ИИ-анализ импорта** (`backend/app/ai.py`): ответ Claude проверяется `check()` по дайджесту (страницы, порядок,
+  заголовок урока на первой странице, дорожки); при ошибках — один раунд исправления, остаток — `warnings` в мастере.
 - **Переводы словаря**: RU и UZ (латиница) проверены вручную для всех 7699 слов — `tools/vocab_fixes.tsv`;
   `validate()` в `build_vocab.py` не пропускает кириллицу в узбекском.
 
@@ -213,7 +231,7 @@ API (`backend/app/routers/imports.py`, всё только из локально
 | POST | `/api/imports/analyze` | анализ через Claude (если настроен) |
 
 Настройки (`backend/.env`): `NIHONGO_IMPORTS_LOCAL_ONLY` (true), `NIHONGO_IMPORTS_QUOTA_MB` (4000 на пользователя),
-`NIHONGO_INBOX_DIR` (`../books/inbox`), `NIHONGO_ANTHROPIC_API_KEY` (необязательно; пакет — `backend/requirements-ai.txt`),
+`NIHONGO_INBOX_DIR` (`../books/inbox`), `NIHONGO_ANTHROPIC_API_KEY` (необязательно; пакет — `backend/requirements-ai.txt`); распознавание сканов для карточек — `backend/requirements-ocr.txt` (необязательно, только компьютер),
 `NIHONGO_AI_MODEL` (`claude-opus-5-5`). Отправка в Claude: только оглавление/заголовки страниц, первые страницы
 и (для сканов) уменьшенные картинки до 36 страниц; пользователь включает это галочкой.
 

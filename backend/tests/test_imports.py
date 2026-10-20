@@ -97,12 +97,14 @@ def test_ai_request_shape(monkeypatch):
     """The Claude request carries the images and the digest, and the structured answer is returned as a dict."""
     anthropic = pytest.importorskip('anthropic')
     httpx = pytest.importorskip('httpx2')
-    seen = {}
+    seen = {'calls': 0}
     answer = {'title': 'T', 'title_en': 'T', 'level': 'N3', 'category': 'grammar', 'unit_word': '課', 'answer_pages': [],
               'script_pages': [], 'groups': [], 'method': {'summary': 's', 'steps': ['a'], 'schedule': ''}, 'notes': ''}
 
     def handler(request: httpx.Request):
-        seen['body'] = json.loads(request.content)
+        seen['calls'] += 1
+        seen['body'] = seen.get('body') or json.loads(request.content)
+        seen['last'] = json.loads(request.content)
         seen['beta'] = request.headers.get('anthropic-beta', '')
         return httpx.Response(200, json={'id': 'msg_1', 'type': 'message', 'role': 'assistant', 'model': 'claude-opus-5-5',
                                          'content': [{'type': 'text', 'text': json.dumps(answer)}], 'stop_reason': 'end_turn',
@@ -116,9 +118,58 @@ def test_ai_request_shape(monkeypatch):
     assert content[0] == {'type': 'text', 'text': 'PDF page 2:'} and content[1]['type'] == 'image'
     assert 'DIGEST' in content[2]['text'] and 'Russian' in content[2]['text']
     assert body['output_config']['format']['type'] == 'json_schema'
+    # an answer without units fails the check: Claude is asked once to correct it, what remains is a warning
+    assert seen['calls'] == 2 and 'no units at all' in seen['last']['messages'][2]['content']
+    assert out['warnings'] == ['no units at all']
+
+
+HEADS = {5: '第１課 | 〜うちに', 12: '第２課 | 〜ばかりか', 20: '第３課'}
+DIGEST = '\n'.join(['FILE: b.pdf', 'PDF TITLE: ', 'PAGES: 40', 'PAGE HEADINGS (PDF page: top lines | larger text):',
+                     *(f'p{p}: {HEADS.get(p, "練習問題")}' for p in range(1, 41)), 'FIRST PAGES (full text):',
+                     'AUDIO FILES (track id ← file name; pages where the id is mentioned):', '01 ← 01.mp3 (30 s)'])
+
+
+def unit(label, a, b, tracks=()):
+    return {'label': label, 'title': '', 'first_page': a, 'last_page': b, 'skills': ['grammar'], 'points': [], 'tracks': list(tracks)}
+
+
+def test_ai_check_finds_wrong_pages():
+    scanned = ai.parse_digest(DIGEST.replace('練習問題', ''))  # almost no text: titles cannot be compared
+    assert ai.check({'groups': [{'title': '', 'units': [unit('第3課', 30, 31)]}], 'answer_pages': [], 'script_pages': []}, scanned) == []
+    info = ai.parse_digest(DIGEST)
+    assert info['pages'] == 40 and info['tracks'] == {'01'}
+    good = {'groups': [{'title': '', 'units': [unit('第1課', 5, 11, ['01']), unit('第2課', 12, 19), unit('第3課', 20, 40)]}],
+            'answer_pages': [], 'script_pages': []}
+    assert ai.check(good, info) == []
+    bad = {'groups': [{'title': '', 'units': [unit('第1課', 5, 14, ['02']), unit('第2課', 12, 19), unit('第3課', 30, 45, ['01', '01'])]}],
+           'answer_pages': [50, 52], 'script_pages': []}
+    problems = '\n'.join(ai.check(bad, info))
+    for text in ('track «02» does not exist', '«第2課» starts on p12, inside «第1課', '«第3課»: pages 30–45 are outside',
+                 '«第3課»: neither the label nor the title is printed', 'track «01» is in two units', 'answer_pages'):
+        assert text in problems, text
 
 
 def test_analyze_without_key(client, make_user, monkeypatch):
     monkeypatch.delenv('ANTHROPIC_API_KEY', raising=False)
     h = make_user('ai@example.com')
     assert client.post('/api/imports/analyze', headers=h, json={'digest': 'x'}).status_code == 501
+
+
+def test_ocr_endpoints(client, make_user):
+    """Status says whether OCR is installed; a book without pages is "read" at once (nothing to do)."""
+    from app import ocr
+    h = make_user('ocr@example.com')
+    assert client.get('/api/imports/status', headers=h).json()['ocr'] == ocr.available()
+    bid = client.post('/api/imports', headers=h, json={}).json()['id']
+    other = make_user('ocr2@example.com')
+    assert client.post(f'/api/imports/{bid}/ocr', headers=other).status_code in (403, 404)
+    if not ocr.available():
+        assert client.post(f'/api/imports/{bid}/ocr', headers=h).status_code == 501
+        return
+    st = client.post(f'/api/imports/{bid}/ocr', headers=h).json()
+    for _ in range(50):
+        if not st['running']:
+            break
+        st = client.get(f'/api/imports/{bid}/ocr', headers=h).json()
+    assert st['error'] == '' and st['total'] == 0 and st['done'] == 0
+    assert client.get(f'/api/imports/{bid}/files/ocr.json', headers=h).json()['pages'] == []

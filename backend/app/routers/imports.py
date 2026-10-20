@@ -11,6 +11,7 @@ owner (a teacher) shares it — like a teacher bringing their own book to class.
     <id>/p/0001.webp      page images (rendered by the browser)
     <id>/a/<track>.<ext>  audio tracks
     <id>/text.json        text of every page (search, later re-analysis)
+    <id>/ocr.json         recognised text of scanned pages (app/ocr.py), for word and kanji cards
 """
 import ipaddress
 import json
@@ -27,7 +28,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import ai
+from .. import ai, ocr
 from ..config import get_settings
 from ..db import get_db
 from ..models import Group, GroupMember, ImportedBook, User
@@ -35,8 +36,9 @@ from ..security import current_user
 
 COOKIE = 'nihongo_files'
 FILE_PATH = re.compile(r'^(p/\d{4}\.webp|a/[A-Za-z0-9._-]{1,80}|text\.json)$')
+READ_PATH = re.compile(r'^(p/\d{4}\.webp|a/[A-Za-z0-9._-]{1,80}|text\.json|ocr\.json)$')  # ocr.json is made by the server
 AUDIO_EXT = {'.mp3', '.m4a', '.aac', '.ogg', '.oga', '.opus', '.wav', '.flac', '.webm'}
-INBOX_EXT = {'.pdf', '.zip'} | AUDIO_EXT
+INBOX_EXT = {'.pdf', '.zip', '.tsv'} | AUDIO_EXT  # .tsv = word list of a word book
 LOCAL_NAMES = {'localhost', 'testclient'}
 
 
@@ -135,7 +137,7 @@ def close_session(response: Response):
 @router.get('/status')
 def status(user: User = Depends(current_user), db: Session = Depends(get_db)):
     s = get_settings()
-    return {'ai': ai.available(), 'quotaMb': s.imports_quota_mb, 'usedMb': round(_used_bytes(db, user) / 2**20, 1),
+    return {'ai': ai.available(), 'ocr': ocr.available(), 'quotaMb': s.imports_quota_mb, 'usedMb': round(_used_bytes(db, user) / 2**20, 1),
             'inbox': user.role in ('teacher', 'admin') and s.inbox_dir.is_dir(), 'inboxPath': str(s.inbox_dir)}
 
 
@@ -264,9 +266,23 @@ def get_structure(book_id: str, user: User = Depends(file_user), db: Session = D
 def get_file(book_id: str, path: str, user: User = Depends(file_user), db: Session = Depends(get_db)):
     b = _get(db, book_id, user)
     f = books_dir() / b.id / path
-    if not FILE_PATH.match(path) or not f.is_file():
+    if not READ_PATH.match(path) or not f.is_file():
         raise HTTPException(404, 'File not found')
     return FileResponse(f, media_type=_sniff(f), headers={'Cache-Control': 'private, max-age=86400'})
+
+
+# ---------------------------------------------------------------- text recognition of scanned pages
+@router.post('/{book_id}/ocr')
+def start_ocr(book_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    b = _get(db, book_id, user, write=True)
+    if not ocr.available():
+        raise HTTPException(501, 'Text recognition is not installed on this server (backend/requirements-ocr.txt)')
+    return ocr.start(books_dir() / b.id)
+
+
+@router.get('/{book_id}/ocr')
+def ocr_status(book_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return ocr.status(books_dir() / _get(db, book_id, user).id)
 
 
 # ---------------------------------------------------------------- inbox folder (teachers / admins)

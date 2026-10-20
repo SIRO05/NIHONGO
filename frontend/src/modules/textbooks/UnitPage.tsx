@@ -12,8 +12,9 @@ import { useAuth } from '@/store/auth';
 import { useStudy, useUnitState } from '@/store/studyState';
 import { AudioPlayer } from './AudioPlayer';
 import { AnswerSheet, CardsPanel, MethodSteps, NotesPanel, ReadingTimer } from './UnitTools';
+import { WordsPanel } from './WordsPanel';
 
-type Tab = 'method' | 'audio' | 'answers' | 'cards' | 'notes' | 'timer';
+type Tab = 'words' | 'method' | 'audio' | 'answers' | 'cards' | 'notes' | 'timer';
 
 export function UnitPage() {
   const { bookId = '', unitId = '' } = useParams();
@@ -34,7 +35,7 @@ export function UnitPage() {
   const [trackId, setTrackId] = useState<string | null>(null);
   const [viewer, setViewer] = useState<number | null>(null); // page open full screen
   const [sheet, setSheet] = useState(false); // phones: the tools panel is a bottom sheet
-  const tab = (params.get('tab') as Tab) || (skill === 'listening' && unit?.tracks?.length ? 'audio' : 'method');
+  const tab = (params.get('tab') as Tab) || (unit?.words?.length ? 'words' : skill === 'listening' && unit?.tracks?.length ? 'audio' : 'method');
   const pagesRef = useRef<HTMLDivElement>(null);
   usePinchZoom(pagesRef, zoom, setZoom);
 
@@ -83,7 +84,7 @@ export function UnitPage() {
   };
   const playTrack = (id: string) => { setTrackId(id); setSheet(true); setParams({ skill, tab: 'audio' }, { replace: true }); };
   const hasTimer = skill === 'reading' || b.category === 'exam';
-  const tabs: Tab[] = ['method', ...(unit.tracks?.length ? (['audio'] as Tab[]) : []), 'answers', 'cards', 'notes', ...(hasTimer ? (['timer'] as Tab[]) : [])];
+  const tabs: Tab[] = [...(unit.words?.length ? (['words'] as Tab[]) : []), 'method', ...(unit.tracks?.length ? (['audio'] as Tab[]) : []), 'answers', 'cards', 'notes', ...(hasTimer ? (['timer'] as Tab[]) : [])];
   const openTab = (k: Tab) => {
     setSheet(!(k === tab && sheet));
     setParams({ skill, tab: k }, { replace: true });
@@ -154,6 +155,7 @@ export function UnitPage() {
               ))}
             </div>
             <div className="side-body">
+              {tab === 'words' && unit.words?.length ? <WordsPanel book={b} unit={unit} /> : null}
               {tab === 'method' && <MethodSteps book={b} unit={unit} skill={skill} onOpenPage={(p) => { setSheet(false); openPage(p); }} />}
               {/* audio and timer stay mounted on other tabs: the recording keeps playing, the timer keeps counting */}
               <div hidden={tab !== 'audio'}>{unit.tracks?.length && track ? (

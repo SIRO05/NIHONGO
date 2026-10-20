@@ -12,6 +12,9 @@ import { useAuth } from '@/store/auth';
 import { useSettings } from '@/store/settings';
 import { analyze, digest, mergeAI, samplePages, type Report, type Source } from './analyze';
 import { analyzeAudio, AUDIO_RE, expandFiles, uniqueIds } from './audio';
+import { applyWordList, parseWordList } from './wordlist';
+import { CardMaker } from './CardMaker';
+import { OldMarks } from './OldMarks';
 import { blobToBase64, openPdf, outline, pageText, renderPage, type PdfDoc } from './pdf';
 import { StructureEditor } from './StructureEditor';
 
@@ -39,6 +42,7 @@ export function ImportPage() {
   const [statusErr, setStatusErr] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [inbox, setInbox] = useState<InboxFile[]>([]);
+  const [adding, setAdding] = useState(false); // a whole inbox folder is being fetched
   const [owned, setOwned] = useState(false);
   const [useAI, setUseAI] = useState(false); // opt-in: nothing is sent to Anthropic unless the user ticks it
   const [step, setStep] = useState<Step>('pick');
@@ -74,11 +78,12 @@ export function ImportPage() {
     if (!list) return;
     try {
       const all = await expandFiles([...list]);
-      setFiles((f) => [...f, ...all.filter((x) => /\.pdf$/i.test(x.name) || AUDIO_RE.test(x.name))]);
+      setFiles((f) => [...f, ...all.filter((x) => /\.(pdf|tsv)$/i.test(x.name) || AUDIO_RE.test(x.name))]);
     } catch { setError(t('imp.zipError')); }
   };
   const pdfList = files.filter((f) => /\.pdf$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const audioList = files.filter((f) => AUDIO_RE.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const wordFile = files.find((f) => /\.tsv$/i.test(f.name)); // word list of a word book (see wordlist.ts)
 
   const thumb = async (p: number) => {
     if (savedId) return pageUrl(savedId, p);
@@ -92,6 +97,10 @@ export function ImportPage() {
   const run = async () => {
     setStep('work'); setError(''); setLog([]);
     try {
+      // 0. the word list first: a broken file stops here, before minutes of work
+      const words = wordFile ? parseWordList(await wordFile.text()) : null;
+      if (words && !words.rows.length) throw new Error(`${wordFile!.name}: ${t('imp.wordsBad')} (${words.error})`);
+      if (words) say(t('imp.log.words', { name: wordFile!.name, n: words.rows.length }) + (words.error ? ` ⚠ ${words.error}` : ''));
       // 1. PDF text and outline
       const docs: Pdfs['docs'] = [];
       let total = 0;
@@ -132,9 +141,12 @@ export function ImportPage() {
       const source: Source = { fileName: pdfList[0].name, pageCount: total, pageRatio: vp.height / vp.width, pages, outline: ol, title: title && !/^untitled|microsoft|\.(docx?|indd)$/i.test(title) ? title : undefined, audio };
       src.current = source;
       let res = analyze(source);
-      say(t(`imp.log.method.${res.report.method}` as TKey, { n: res.report.units }));
-      if (res.report.scanned) say(t('imp.log.scanned'));
-      if (status?.ai && useAI) {
+      if (!words) say(t(`imp.log.method.${res.report.method}` as TKey, { n: res.report.units })); // with a list its lessons are used
+      if (words) {
+        res = applyWordList(res, words.rows, source);
+        say(t('imp.log.method.words', { n: res.report.units, w: res.report.words ?? 0 }));
+      } else if (res.report.scanned) say(t('imp.log.scanned'));
+      if (status?.ai && useAI && res.report.method !== 'words') { // the word list already gives the lessons
         say(t('imp.log.ai'));
         try {
           const images = res.report.scanned
@@ -210,7 +222,7 @@ export function ImportPage() {
         <>
           <div className="notice"><span style={{ fontSize: 22 }}>⚖️</span><span className="small">{t('imp.legal')}</span></div>
           <label className="dropzone" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void addFiles(e.dataTransfer.files); }}>
-            <input type="file" multiple accept=".pdf,.zip,audio/*,.mp3,.m4a,.wav,.ogg" onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
+            <input type="file" multiple accept=".pdf,.zip,.tsv,audio/*,.mp3,.m4a,.wav,.ogg" onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
             <span style={{ fontSize: 34 }}>📄🎧</span>
             <b>{t('imp.drop')}</b>
             <span className="small muted">{t('imp.dropHint')}</span>
@@ -225,6 +237,19 @@ export function ImportPage() {
               <p className="small muted" style={{ margin: 0 }}>{t('imp.inboxHint', { path: status.inboxPath })}</p>
               {inbox.length === 0 ? <span className="small muted">{t('imp.inboxEmpty')}</span> : (
                 <div className="stack" style={{ gap: 4 }}>
+                  {[...new Set(inbox.map((f) => f.name.split('/').slice(0, -1).join('/')).filter(Boolean))].map((dir) => {
+                    const list = inbox.filter((f) => f.name.startsWith(`${dir}/`));
+                    return (
+                      <button key={`dir:${dir}`} className="btn sm" style={{ justifyContent: 'flex-start' }} disabled={adding}
+                        onClick={async () => {
+                          setAdding(true);
+                          try { await addFiles(await Promise.all(list.map((f) => inboxFile(f.name)))); } catch (e) { setError((e as Error).message); }
+                          setAdding(false);
+                        }}>
+                        📁 ＋ {t('imp.inboxFolder', { name: dir, n: list.length })}
+                      </button>
+                    );
+                  })}
                   {inbox.map((f) => (
                     <button key={f.name} className="btn sm ghost" style={{ justifyContent: 'flex-start' }}
                       onClick={async () => { try { await addFiles([await inboxFile(f.name)]); } catch (e) { setError((e as Error).message); } }}>
@@ -240,6 +265,7 @@ export function ImportPage() {
               <div className="row"><b>{t('imp.selected')}</b><div className="spacer" /><button className="btn sm ghost" onClick={() => setFiles([])}>{t('imp.clear')}</button></div>
               {pdfList.map((f) => <div key={f.name} className="small">📄 {f.name} <span className="muted">· {(f.size / 2 ** 20).toFixed(1)} MB</span></div>)}
               {audioList.length > 0 && <div className="small">🎧 {t('imp.audioFiles', { n: audioList.length })}: <span className="muted">{audioList.slice(0, 6).map((f) => f.name).join(', ')}{audioList.length > 6 ? '…' : ''}</span></div>}
+              {wordFile && <div className="small">📝 {t('imp.wordsFile')}: <span className="muted">{wordFile.name}</span></div>}
               {pdfList.length === 0 && <div className="error-text">{t('imp.needPdf')}</div>}
               {pdfList.length > 1 && <div className="small muted">{t('imp.manyPdf')}</div>}
             </div>
@@ -271,7 +297,13 @@ export function ImportPage() {
             {report.answerPages && <span className="small">🔑 {t('answers.openKey', { a: report.answerPages[0], b: report.answerPages[1] })}</span>}
             {book.guide?.pages && <span className="small">📖 {t('imp.guideFound', { a: book.guide.pages[0], b: book.guide.pages[1] })}</span>}
             {report.scanned && <span className="small" style={{ color: 'var(--warn)' }}>⚠ {t('imp.scannedHint')}</span>}
+            {!!report.words && <span className="small">📝 {t('imp.wordsPlaced', { n: report.words })}</span>}
             {report.aiNotes && <span className="small muted">✨ {report.aiNotes}</span>}
+            {!!report.aiWarnings?.length && (
+              <div className="small" style={{ color: 'var(--warn)' }}>⚠ {t('imp.aiWarnings')}
+                <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{report.aiWarnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+              </div>
+            )}
             <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>{log.map((l, i) => <li key={i}>{l}</li>)}</ul>
             <p className="small" style={{ margin: 0 }}>{t('imp.checkHint')}</p>
           </div>
@@ -288,6 +320,8 @@ export function ImportPage() {
         <div className="card stack" style={{ gap: 12, alignItems: 'flex-start' }}>
           <h2>🎉 {t('imp.done')}</h2>
           <p className="muted" style={{ margin: 0 }}>{t('imp.doneHint')}</p>
+          {book && <OldMarks bookId={savedId} book={book} />}
+          {book && <CardMaker bookId={savedId} book={book} auto />}
           <div className="row">
             <button className="btn primary" onClick={() => nav(`/book/${savedId}`)}>{t('imp.open')}</button>
             <button className="btn" onClick={() => { setFiles([]); setBook(null); setSavedId(''); setOwned(false); setStep('pick'); }}>＋ {t('imp.another')}</button>

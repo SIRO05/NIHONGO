@@ -16,6 +16,7 @@ import { TeacherPage } from '@/pages/TeacherPage';
 import { AllBooksPage, BookPage, LibraryPage } from '@/modules/textbooks/LibraryPages';
 import { MethodPage, ReviewPage } from '@/modules/textbooks/ReviewPage';
 import { UnitPage } from '@/modules/textbooks/UnitPage';
+import { WordBookPage, WordBookUnitPage } from '@/modules/textbooks/WordBookPages';
 import { useAuth } from '@/store/auth';
 import { Loading } from '@/components/Loading';
 
@@ -37,6 +38,8 @@ export default function App() {
             <Route path="levels" element={<LevelsPage />} />
             <Route path="level/:id" element={<LevelPage />} />
             <Route path="section/:key" element={<SectionPage />} />
+            <Route path="wordbook/:bookId" element={<WordBookPage />} />
+            <Route path="wordbook/:bookId/:unitId" element={<WordBookUnitPage />} />
             <Route path="search" element={<SearchPage />} />
             <Route path="stats" element={<StatsPage />} />
             <Route path="login" element={<LoginPage />} />
