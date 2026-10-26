@@ -8,7 +8,7 @@ from .db import Base
 ROLES = ('student', 'teacher', 'admin')
 CARD_STATUSES = ('new', 'learning', 'known')
 # Study activities tracked by the time controller. New modules add their key here.
-ACTIVITIES = ('kanji_cards', 'kanji_list', 'quiz', 'listening', 'reading', 'grammar', 'other')
+ACTIVITIES = ('kanji_cards', 'kanji_list', 'kanji_writing', 'quiz', 'listening', 'reading', 'grammar', 'other')
 
 
 def utcnow() -> datetime:
@@ -139,3 +139,85 @@ class ImportedBook(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     owner: Mapped[User] = relationship()
+
+
+class UserAudio(Base):
+    """A recording of the user's own (uploaded or recorded in the browser): a correction of a word's sound, the voice
+    of an own kanji card, or just kept in «Мои записи». The file is <data_dir>/user_audio/<user id>/<id><ext>."""
+
+    __tablename__ = 'user_audio'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    label: Mapped[str] = mapped_column(String(200), default='')
+    ext: Mapped[str] = mapped_column(String(8), default='.webm')
+    mime: Mapped[str] = mapped_column(String(60), default='audio/webm')
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AudioFix(Base):
+    """A corrected sound of a word / example. target = what it is the sound of: «dict:<word id>:word»,
+    «book:<book title>:<word number>:example» (by the title, so it holds for every copy of the book and after a new
+    import of it). scope 'global' (made by an admin / teacher / the book's owner: for everyone) or 'user' (made by a
+    user for themselves: only in their account, at their own responsibility). kind: 'clip' = [start, end] of the
+    book's track `src`; 'file' = a recording (UserAudio `audio_id`, or a synthesised file)."""
+
+    __tablename__ = 'audio_fixes'
+    __table_args__ = (UniqueConstraint('target', 'scope', 'user_id'),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    target: Mapped[str] = mapped_column(String(300), index=True)
+    scope: Mapped[str] = mapped_column(String(10), default='user')  # global | user
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)  # who made it
+    kind: Mapped[str] = mapped_column(String(10), default='clip')  # clip | file
+    src: Mapped[str] = mapped_column(String(200), default='')  # clip: the track's file in the book (a/001.mp3)
+    start: Mapped[float] = mapped_column(default=0.0)
+    end: Mapped[float] = mapped_column(default=0.0)
+    audio_id: Mapped[int | None] = mapped_column(ForeignKey('user_audio.id', ondelete='SET NULL'), nullable=True)
+    label: Mapped[str] = mapped_column(String(200), default='')  # the word, for the lists
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class AudioFlag(Base):
+    """«⚑ Неверный звук» sent for review: the admin, the teachers and the book's owner see it in «Исправление
+    ресурсов», fix it for everyone (an AudioFix 'global') and close it."""
+
+    __tablename__ = 'audio_flags'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    target: Mapped[str] = mapped_column(String(300), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    book_id: Mapped[str] = mapped_column(String(40), default='')  # an imported book: its owner may fix it
+    label: Mapped[str] = mapped_column(String(200), default='')
+    reading: Mapped[str] = mapped_column(String(200), default='')
+    sound: Mapped[str] = mapped_column(String(400), default='')  # what played: the clip address / file / synthesis
+    src: Mapped[str] = mapped_column(String(200), default='')
+    start: Mapped[float] = mapped_column(default=0.0)
+    end: Mapped[float] = mapped_column(default=0.0)
+    note: Mapped[str] = mapped_column(String(500), default='')
+    status: Mapped[str] = mapped_column(String(10), default='open')  # open | fixed | rejected
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    resolved_by: Mapped[int | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+
+    user: Mapped[User] = relationship(foreign_keys=[user_id])
+
+
+class OwnCard(Base):
+    """A kanji / word card the user made («Словарь → Мои кандзи»): the word, its furigana, an example, translations,
+    a level and the voice — a recording of their own (UserAudio)."""
+
+    __tablename__ = 'own_cards'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    word: Mapped[str] = mapped_column(String(60))
+    reading: Mapped[str] = mapped_column(String(120), default='')
+    example: Mapped[str] = mapped_column(String(400), default='')
+    example_reading: Mapped[str] = mapped_column(String(600), default='')
+    tr: Mapped[str] = mapped_column(Text, default='{}')  # {"ru": …, "uz": …, "en": …}
+    example_tr: Mapped[str] = mapped_column(Text, default='{}')
+    level: Mapped[str] = mapped_column(String(2), default='N5')
+    audio_id: Mapped[int | None] = mapped_column(ForeignKey('user_audio.id', ondelete='SET NULL'), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

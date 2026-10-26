@@ -13,7 +13,7 @@ import { useSettings } from '@/store/settings';
 import { analyze, digest, mergeAI, samplePages, type Report, type Source } from './analyze';
 import { analyzeAudio, AUDIO_RE, expandFiles, uniqueIds } from './audio';
 import { applyWordList, parseWordList } from './wordlist';
-import { CardMaker } from './CardMaker';
+import { AfterImport } from './CardMaker';
 import { OldMarks } from './OldMarks';
 import { blobToBase64, openPdf, outline, pageText, renderPage, type PdfDoc } from './pdf';
 import { StructureEditor } from './StructureEditor';
@@ -321,7 +321,7 @@ export function ImportPage() {
           <h2>🎉 {t('imp.done')}</h2>
           <p className="muted" style={{ margin: 0 }}>{t('imp.doneHint')}</p>
           {book && <OldMarks bookId={savedId} book={book} />}
-          {book && <CardMaker bookId={savedId} book={book} auto />}
+          {book && report && <AfterImport bookId={savedId} book={book} scanned={report.scanned && report.method !== 'words'} />}
           <div className="row">
             <button className="btn primary" onClick={() => nav(`/book/${savedId}`)}>{t('imp.open')}</button>
             <button className="btn" onClick={() => { setFiles([]); setBook(null); setSavedId(''); setOwned(false); setStep('pick'); }}>＋ {t('imp.another')}</button>

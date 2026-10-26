@@ -114,9 +114,24 @@ export function LevelsPage() {
     <div className="stack" style={{ gap: 24 }}>
       <h1>{t('nav.levels')}</h1>
       <LevelCards />
+      <OwnCardsLink />
       <WordBookList />
       <ProgressBarLegend />
     </div>
+  );
+}
+
+/** «Мои кандзи»: the cards the user made, studied like a section of the dictionary. */
+function OwnCardsLink() {
+  const t = useT();
+  return (
+    <Link to="/my-kanji" className="card row" style={{ gap: 14, padding: 14, textDecoration: 'none', color: 'inherit' }}>
+      <span className="jp" style={{ fontSize: 34 }}>✍</span>
+      <div className="stack" style={{ gap: 2 }}>
+        <b>{t('own.title')}</b>
+        <span className="small muted">{t('own.linkHint')}</span>
+      </div>
+    </Link>
   );
 }
 

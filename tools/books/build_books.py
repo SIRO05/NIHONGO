@@ -284,7 +284,9 @@ def build_book(book: dict, books_dir: Path, jobs: int) -> dict:
                         tr['scriptPage'] = sp[0]
                     if u.get('trackPage'):
                         tr['page'] = u['trackPage']
+                    tr.update(u.get('trackInfo', {}).get(tr['id'], {}))  # label, kind, synthetic (tools/jlpt_samples.py)
             u.pop('scriptPages', None)
+            u.pop('trackInfo', None)
             u.pop('scriptText', None)
             u.pop('trackPage', None)
     json.dump(info, open(outdir / 'book.json', 'w', encoding='utf-8'), ensure_ascii=False)

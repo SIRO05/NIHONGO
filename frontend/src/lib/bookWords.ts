@@ -1,4 +1,5 @@
-import { allUnits, bookAsset, type Book, type BookWord, type Track, type Unit } from './books';
+import { clipUrl } from './audioFixes';
+import { allUnits, bookAsset, isImported, type Book, type BookWord, type Track, type Unit } from './books';
 import type { LevelId, TransLang, Word } from './types';
 
 const LANGS: TransLang[] = ['ru', 'uz', 'en'];
@@ -33,11 +34,18 @@ function pick(texts: Partial<Record<string, string>> | undefined, lang: TransLan
   return texts![other]!;
 }
 
-/** A clip of the lesson's track: the browser plays only [start, end] (media fragment), so words never run together. */
+/** A clip of the lesson's track. An imported book's is cut on the server exactly (a browser asked to play a piece of
+ *  a long mp3 seeks only roughly: the word started late or with the one before); a book built into the site plays only
+ *  [start, end] of the file (media fragment), so words never run together. */
 function clip(book: Book, tracks: Track[], w: BookWord, t?: [number, number]) {
   const tr = tracks.find((x) => x.id === w.track); // any lesson's: the editor may have moved the track
-  return tr && t ? `${bookAsset(book.id, tr.file)}#t=${t[0].toFixed(2)},${t[1].toFixed(2)}` : '';
+  if (!tr || !t) return '';
+  return isImported(book.id) ? clipUrl(book.id, { src: tr.file, s: t[0], e: t[1] }) : `${bookAsset(book.id, tr.file)}#t=${t[0].toFixed(2)},${t[1].toFixed(2)}`;
 }
+const piece = (tracks: Track[], w: BookWord, t?: [number, number]) => {
+  const tr = tracks.find((x) => x.id === w.track);
+  return tr && t ? { src: tr.file, s: t[0], e: t[1] } : undefined;
+};
 
 /** The words of a lesson as dictionary words, so the dictionary's cards, list and test work for them unchanged.
  *  Progress ids are "<book id>-<word number>": they belong to this copy of the book only. */
@@ -61,6 +69,8 @@ export function bookWords(book: Book, unit: Unit, index?: DictIndex): Word[] {
         ? { word: w.audio.word, example: w.audio.example, exampleApprox: w.audio.approx }
         : { word: clip(book, tracks, w, w.wt), example: clip(book, tracks, w, w.et) },
       hl: ex.ja.includes(w.w) ? w.w : undefined, fb: fb.length ? fb : undefined,
+      fix: { key: `book:${book.title}:${w.n}`, book: isImported(book.id) ? book.id : undefined, own: book.mine,
+        ...(w.audio ? {} : { word: piece(tracks, w, w.wt), example: piece(tracks, w, w.et) }) },
     };
   });
 }

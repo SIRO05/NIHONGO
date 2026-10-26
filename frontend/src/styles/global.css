@@ -120,6 +120,12 @@ h3 { font-size: 16px; font-weight: 600; }
 .top-actions { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; flex-shrink: 0; }
 .top-actions .btn { white-space: nowrap; }
 .lang-badge { font-size: 13px; font-weight: 600; }
+.timer-chip { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+.timer-chip.idle, .timer-chip.off, .timer-chip.stopped { opacity: .55; }
+.timer-chip.waiting { opacity: 1; animation: timer-blink 1.6s ease-in-out infinite; }
+@keyframes timer-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .timer-chip.waiting { animation: none; text-decoration: underline wavy; } }
+@media (max-width: 520px) { .timer-time { display: none; } }
 .user-badge { display: inline-flex; align-items: center; gap: 4px; max-width: 180px; }
 .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dropdown { position: relative; }
@@ -129,6 +135,12 @@ h3 { font-size: 16px; font-weight: 600; }
 }
 .dropdown-panel.right { right: 0; }
 .dropdown-panel.left { left: 0; }
+/* phones: a menu opened from the middle of the top bar would leave the screen — it spans the screen under the bar
+   instead (the bar's backdrop-filter makes it the box that position: fixed is measured in) */
+@media (max-width: 600px) {
+  .topbar .dropdown-panel { position: fixed; top: calc(100% + 4px); left: 12px; right: 12px; min-width: 0; max-width: none; }
+  .topbar .dropdown-panel .stack { max-width: none !important; }
+}
 .dropdown-head { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 10px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
 .dropdown-item {
   display: block; width: 100%; text-align: left; padding: 8px 10px; border-radius: 10px; border: 0; background: none;
@@ -261,7 +273,22 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; 
   position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 1000; width: min(520px, calc(100vw - 32px));
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25); border: 1px solid var(--line-strong);
 }
-.card-controls { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+.card-controls { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 22px; flex-wrap: nowrap; }
+.card-controls .btn { white-space: nowrap; min-width: 0; }
+.cc-short { display: none; }
+.swipeable { touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: transform .18s ease; }
+/* phones: five buttons on one line in every interface language — shorter labels, smaller buttons */
+@media (max-width: 600px) {
+  .card-controls { gap: 6px; margin-top: 16px; }
+  .card-controls .btn { padding: 8px 10px; font-size: 14px; }
+  .card-controls .btn.icon { padding: 8px; width: 38px; }
+  .card-controls .cc-long { display: none; }
+  .card-controls .cc-short { display: inline; }
+}
+@media (max-width: 360px) {
+  .card-controls { gap: 4px; }
+  .card-controls .btn { padding: 7px 8px; font-size: 13px; }
+}
 .card-status { position: absolute; bottom: 16px; left: 22px; z-index: 1; }
 
 @media (max-width: 600px) {
@@ -462,3 +489,53 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; 
 details.card > summary { cursor: pointer; }
 
 .tts-approx { color: var(--warn); font-weight: 700; margin-left: 1px; }
+
+/* kanji writing pad (modules/kanji/Writing.tsx) */
+.write-pad { width: min(340px, 86vw); aspect-ratio: 1; touch-action: none; user-select: none; -webkit-user-select: none; }
+.write-pad svg { width: 100%; height: 100%; display: block; border-radius: var(--radius); border: 1px solid var(--line); cursor: crosshair; }
+.wp-bg { fill: var(--surface); }
+.wp-grid { stroke: var(--line); stroke-width: 0.6; stroke-dasharray: 2 2; fill: none; }
+.wp-outline { stroke: var(--line-strong); stroke-width: 3.2; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: .6; }
+.wp-demo { stroke: var(--accent); stroke-width: 3.6; fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: wp-draw .55s ease forwards; }
+/* hidden until its turn (no round cap left as a dot), then drawn from its start */
+@keyframes wp-draw { from { opacity: 1; stroke-dashoffset: 1; } to { opacity: 1; stroke-dashoffset: 0; } }
+.wp-done { stroke-width: 3.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.wp-next { stroke: var(--accent); stroke-width: 3.4; fill: none; stroke-linecap: round; opacity: .35; }
+.wp-start { fill: var(--accent); }
+.wp-ink { stroke: var(--text); stroke-width: 3.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.wp-wrong { stroke: var(--bad, #e03131); stroke-width: 3.2; fill: none; stroke-linecap: round; opacity: .7; }
+.wr-meter { display: flex; align-items: center; gap: 10px; width: min(340px, 86vw); }
+.wr-bar { position: relative; flex: 1; height: 10px; border-radius: 6px; background: var(--line); overflow: hidden; }
+.wr-bar > div { height: 100%; transition: width .25s ease; }
+.wr-pass { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .wp-demo { animation-duration: .01s; } }
+
+/* the lesson test (modules/textbooks/TestPanel.tsx) */
+.test-score { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border-radius: var(--radius); background: var(--bg-soft); }
+.test-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border-radius: 10px; border: 1px solid transparent; }
+.test-row.ok { background: color-mix(in srgb, var(--good, #2f9e44) 10%, transparent); }
+.test-row.bad { background: color-mix(in srgb, var(--bad, #e03131) 10%, transparent); }
+.test-n { min-width: 26px; font-weight: 700; text-align: right; }
+.test-q { flex-basis: 100%; }
+.test-opts { display: flex; gap: 6px; flex-wrap: wrap; }
+.test-opt { min-width: 40px; height: 36px; padding: 0 10px; border-radius: 9px; border: 2px solid var(--line); background: var(--surface); color: var(--text); font-weight: 650; cursor: pointer; }
+.test-opt:hover:not(:disabled) { border-color: var(--accent); }
+.test-opt.picked { border-color: var(--accent); background: var(--accent-soft); }
+.test-opt.right { border-color: var(--good, #2f9e44); background: var(--good, #2f9e44); color: #fff; }
+.test-opt.wrong { border-color: var(--bad, #e03131); background: var(--bad, #e03131); color: #fff; }
+.test-opt.answer { border-color: var(--good, #2f9e44); box-shadow: 0 0 0 2px var(--good, #2f9e44) inset; }
+.test-opt:disabled { cursor: default; }
+.test-mark { font-weight: 800; font-size: 18px; }
+.test-row.ok .test-mark { color: var(--good, #2f9e44); }
+.test-row.bad .test-mark { color: var(--bad, #e03131); }
+
+/* «⚑ Неверный звук» beside a sound button, and the clip editor's waveform */
+.audio-wrap { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+.audio-flag { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 4px; font-size: 12px; line-height: 1; border-radius: 6px; opacity: 0.55; }
+.audio-flag:hover, .audio-flag:focus-visible { opacity: 1; color: var(--bad, #e03131); background: var(--surface-2, rgba(127,127,127,.12)); }
+.sound-fix .wave { display: block; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2, transparent); }
+.good { color: var(--good, #2f9e44); }
+.bad { color: var(--bad, #e03131); }
+
+/* «Проверить тест»: an answer the recognition was not sure of */
+.test-row.doubt { background: var(--warn-soft, #fff4e0); }

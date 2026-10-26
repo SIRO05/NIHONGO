@@ -16,6 +16,7 @@ export interface UnitState {
   status: UnitStatus;
   steps: Record<string, boolean>;
   answers: Record<string, AnswerRow>;
+  test?: Record<string, number>; // the «Тест» tab: «問題1-3» → the option chosen (the first choice counts)
   notes: string;
   readSeconds: number;
   timerGoal?: number; // minutes, the last goal set in this lesson

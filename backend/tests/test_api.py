@@ -123,3 +123,16 @@ def test_hidden_books(client, make_user):
     assert client.get('/api/library/hidden').json() == ['buddy-n3', 'jlpt-n1']
     client.put('/api/admin/library/hidden', headers=admin, json=[])
     assert client.get('/api/library/hidden').json() == []
+
+
+def test_guest_time_moves_to_the_account(client, make_user):
+    from datetime import date, timedelta
+    h = make_user('guest-time@example.com')
+    today = date.today()
+    rows = [{'day': today.isoformat(), 'activity': 'listening', 'scope': 'my-x', 'seconds': 600},
+            {'day': (today - timedelta(days=1)).isoformat(), 'activity': 'reading', 'scope': '', 'seconds': 90000},  # > a day
+            {'day': (today + timedelta(days=3)).isoformat(), 'activity': 'reading', 'scope': '', 'seconds': 50}]  # future
+    assert client.post('/api/time/import', headers=h, json={'rows': rows}).json()['credited'] == 600 + 86400  # yesterday: cut to 24 h
+    stats = client.get('/api/me/stats', headers=h).json()['time']
+    assert stats['by_scope']['my-x']['activities']['listening'] == 600 and stats['today'] == 600
+    assert client.post('/api/time/import', json={'rows': rows}).status_code == 401

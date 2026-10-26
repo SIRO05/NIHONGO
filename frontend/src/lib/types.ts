@@ -25,6 +25,9 @@ export interface Word {
   src?: { jmdict: number; tatoeba?: number };
   credit?: string; // who recorded the example, license
   amb?: boolean; // this spelling has several readings in JMdict (汚れ よごれ/けがれ): see modules/importer/cards.ts
+  // what its sounds are, for «⚑ Неверный звук» (lib/audioFixes.ts): «book:<title>:<n>» of a book's word (dictionary
+  // words: «dict:<id>»), the imported book holding the track and the pieces of it played
+  fix?: { key: string; book?: string; own?: boolean; word?: { src: string; s: number; e: number }; example?: { src: string; s: number; e: number } };
 }
 
 export interface Section {

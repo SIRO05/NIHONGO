@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -61,6 +61,18 @@ class ProgressItem(BaseModel):
     def _utc(cls, v: datetime) -> datetime:
         # SQLite drops the timezone; all stored times are UTC
         return v.replace(tzinfo=timezone.utc) if v.tzinfo is None else v.astimezone(timezone.utc)
+
+
+class GuestTimeRow(BaseModel):
+    day: date
+    activity: str = Field(max_length=20)
+    scope: str = Field(default='', max_length=30)
+    seconds: int = Field(ge=1, le=10_000_000)  # more than a day is cut to the day (routers/study.py)
+
+
+class GuestTimeIn(BaseModel):
+    """Study time a guest collected in the browser, moved to the account when they sign up / log in."""
+    rows: list[GuestTimeRow] = Field(max_length=2000)
 
 
 class HeartbeatIn(BaseModel):

@@ -12,11 +12,12 @@ import type { LevelId } from '@/lib/types';
 import { FlashCards } from '@/modules/kanji/FlashCards';
 import { Quiz } from '@/modules/kanji/Quiz';
 import { WordList } from '@/modules/kanji/WordList';
+import { Writing } from '@/modules/kanji/Writing';
 import { useAuth } from '@/store/auth';
 import { sectionStats, useProgress } from '@/store/progress';
 
-type Tab = 'cards' | 'list' | 'quiz';
-const ACTIVITY: Record<Tab, Activity> = { cards: 'kanji_cards', list: 'kanji_list', quiz: 'quiz' };
+type Tab = 'cards' | 'list' | 'quiz' | 'write';
+const ACTIVITY: Record<Tab, Activity> = { cards: 'kanji_cards', list: 'kanji_list', quiz: 'quiz', write: 'kanji_writing' };
 
 export function SectionPage() {
   const { key = '' } = useParams();
@@ -63,7 +64,7 @@ export function SectionPage() {
               <span className="muted" style={{ fontSize: 18, fontWeight: 500 }}> · {M(section.title)}</span></h1>
           </div>
           <div className="spacer" />
-          {user ? (
+          {stats ? (
             <div className="card stat" style={{ padding: '10px 16px', minWidth: 190 }}>
               <span>⏱ {t('section.time')}</span>
               <b style={{ fontSize: 18 }}>{formatDuration(savedTime + timer.sessionSeconds, units)}</b>
@@ -81,7 +82,7 @@ export function SectionPage() {
 
       <div className="row">
         <div className="tabs">
-          {(['cards', 'list', 'quiz'] as Tab[]).map((tb) => (
+          {(['cards', 'list', 'quiz', 'write'] as Tab[]).map((tb) => (
             <button key={tb} className={tab === tb ? 'active' : ''} onClick={() => setParams({ tab: tb }, { replace: true })}>{t(`section.${tb}`)}</button>
           ))}
         </div>
@@ -90,6 +91,7 @@ export function SectionPage() {
       {tab === 'cards' && <FlashCards words={sectionWords} sectionLabel={() => [String(section.n), section.title.ja]} />}
       {tab === 'list' && <WordList words={sectionWords} />}
       {tab === 'quiz' && <Quiz words={sectionWords} distractors={chapterWords} scope={key} />}
+      {tab === 'write' && <Writing words={sectionWords} />}
 
       <div className="row" style={{ marginTop: 12 }}>
         {prev ? <button className="btn" onClick={() => nav(`/section/${prev.key}?tab=${tab}`)}>← {t('section.prev')}</button> : <span />}

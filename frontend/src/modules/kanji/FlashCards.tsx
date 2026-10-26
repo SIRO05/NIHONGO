@@ -6,6 +6,7 @@ import { shuffle } from '@/lib/format';
 import type { TransLang, Word } from '@/lib/types';
 import { useProgress } from '@/store/progress';
 import { useSettings } from '@/store/settings';
+import { useSwipe } from '@/hooks/useSwipe';
 
 function frontSize(text: string) {
   const n = [...text].length;
@@ -60,6 +61,8 @@ export function FlashCards({ words, sectionLabel }: { words: Word[]; sectionLabe
   };
   const mark = (status: 'known' | 'learning') => { if (word) { setStatus(word.id, status); go(1); } };
 
+  const swipe = useSwipe(() => go(1), () => go(-1));
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'SELECT') return;
@@ -97,14 +100,16 @@ export function FlashCards({ words, sectionLabel }: { words: Word[]; sectionLabe
       </>
     );
 
-  const [before, hit, after] = splitHighlight(word.ex.ja, word.word, word.hl);
+  const [before, hit, after] = splitHighlight(word.ex.ja, word.word, word.hl, word.reading, word.ex.kana);
   const [secNum, secTitle] = sectionLabel(word);
   const frontText = cardFront === 'word' ? word.word : word.tr[transLang];
 
   return (
     <div>
       {toolbar}
-      <div className="flip-wrap">
+      {/* swipe left = next card, right = previous (finger or mouse, every device); a tap still flips */}
+      <div className="flip-wrap swipeable" {...swipe.handlers}
+        style={swipe.dx ? { transform: `translateX(${swipe.dx}px) rotate(${swipe.dx / 40}deg)`, transition: 'none' } : undefined}>
         <div className={`flip ${flipped ? 'flipped' : ''}`} onClick={flip} role="button" aria-label={t('cards.flip')}>
           <div className="face front">
             <div className="meta"><span className="num">№ {word.num}</span><span>{word.level}</span></div>
@@ -134,12 +139,17 @@ export function FlashCards({ words, sectionLabel }: { words: Word[]; sectionLabe
       </div>
       <div className="card-controls">
         <button className="btn icon" onClick={() => go(-1)} disabled={idx === 0} aria-label="prev">←</button>
-        <button className="btn warn" onClick={() => mark('learning')}>{t('cards.learning')}</button>
-        <button className="btn" onClick={flip}>↻ {t('cards.flip')}</button>
-        <button className="btn good" onClick={() => mark('known')}>✓ {t('cards.know')}</button>
+        {/* on phones the labels are shorter and «flip» is just ↻, so all five buttons stay on one line */}
+        <button className="btn warn" onClick={() => mark('learning')} title={t('cards.learning')}>
+          <span className="cc-long">{t('cards.learning')}</span><span className="cc-short">{t('cards.learningShort')}</span>
+        </button>
+        <button className="btn" onClick={flip} title={t('cards.flip')} aria-label={t('cards.flip')}>↻<span className="cc-long"> {t('cards.flip')}</span></button>
+        <button className="btn good" onClick={() => mark('known')} title={t('cards.know')}>
+          ✓ <span className="cc-long">{t('cards.know')}</span><span className="cc-short">{t('cards.knowShort')}</span>
+        </button>
         <button className="btn icon" onClick={() => go(1)} aria-label="next">→</button>
       </div>
-      <p className="small muted" style={{ textAlign: 'center', marginTop: 14 }}>{t('cards.hint')}</p>
+      <p className="small muted" style={{ textAlign: 'center', marginTop: 14 }}>{t('cards.hint')} · {t('cards.swipeHint')}</p>
     </div>
   );
 }

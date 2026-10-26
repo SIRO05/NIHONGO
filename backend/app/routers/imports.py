@@ -17,6 +17,7 @@ import ipaddress
 import json
 import mimetypes
 import re
+import subprocess
 import secrets
 import shutil
 from pathlib import Path
@@ -28,7 +29,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import ai, ocr
+from .. import ai, audio_check, ocr
 from ..config import get_settings
 from ..db import get_db
 from ..models import Group, GroupMember, ImportedBook, User
@@ -271,6 +272,27 @@ def get_file(book_id: str, path: str, user: User = Depends(file_user), db: Sessi
     return FileResponse(f, media_type=_sniff(f), headers={'Cache-Control': 'private, max-age=86400'})
 
 
+@router.get('/{book_id}/clip/{path:path}')
+def get_clip(book_id: str, path: str, s: float, e: float, user: User = Depends(file_user), db: Session = Depends(get_db)):
+    """[s, e] of a track, cut exactly on the server (a word / example of a word book). A browser asked to play a piece
+    of a long mp3 (#t=s,e) seeks only roughly in variable-bitrate files: the word starts late or with the word before.
+    Cut once, then kept (c/)."""
+    b = _get(db, book_id, user)
+    f = books_dir() / b.id / path
+    if not path.startswith('a/') or not READ_PATH.match(path) or not f.is_file() or not 0 <= s < e or e - s > 120:
+        raise HTTPException(404, 'File not found')
+    out = books_dir() / b.id / 'c' / f'{Path(path).stem}_{s:.2f}_{e:.2f}.mp3'
+    if not out.is_file() or out.stat().st_mtime < f.stat().st_mtime:
+        out.parent.mkdir(exist_ok=True)
+        tmp = out.with_suffix('.part.mp3')
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{s:.3f}', '-i', str(f), '-t', f'{e - s:.3f}', '-ac', '1',
+                            '-c:a', 'libmp3lame', '-b:a', '64k', str(tmp)], capture_output=True)
+        if r.returncode or not tmp.is_file():
+            raise HTTPException(500, 'Could not cut the clip')
+        tmp.replace(out)
+    return FileResponse(out, media_type='audio/mpeg', headers={'Cache-Control': 'private, max-age=604800'})
+
+
 # ---------------------------------------------------------------- text recognition of scanned pages
 @router.post('/{book_id}/ocr')
 def start_ocr(book_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
@@ -283,6 +305,20 @@ def start_ocr(book_id: str, user: User = Depends(current_user), db: Session = De
 @router.get('/{book_id}/ocr')
 def ocr_status(book_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     return ocr.status(books_dir() / _get(db, book_id, user).id)
+
+
+@router.post('/{book_id}/check-audio')
+def start_audio_check(book_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Classify the book's tracks and check (repair) the audio of its words and examples, in the background."""
+    b = _get(db, book_id, user, write=True)
+    if not audio_check.available():
+        raise HTTPException(501, 'Speech recognition is not installed on this server (.work/venv, see INSTRUCTION.md)')
+    return audio_check.start(b.id)
+
+
+@router.get('/{book_id}/check-audio')
+def audio_check_status(book_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return audio_check.status(_get(db, book_id, user).id)
 
 
 # ---------------------------------------------------------------- inbox folder (teachers / admins)

@@ -62,6 +62,11 @@ const uz: ImportDict = {
   'mk.made': 'Tayyor: so‘z kartochkalari — {w}, kanji — {k}. Ular har bir darsning «So‘zlar» bo‘limida.',
   'mk.noOcr': 'Kitobda matn yo‘q (skan), bu kompyuterda matnni aniqlash o‘rnatilmagan: qo‘llanmaning 6.В bo‘limiga qarang.',
   'mk.error': 'Bo‘lmadi',
+  'fl.run': 'Darslarni matndan topish',
+  'fl.hint': 'Kitob skan, shuning uchun darslar hozir sahifalarning teng qismlari. O‘rnatilgan model sahifalar matnini aniqlab, haqiqiy darslarni (第1課, 1日目, 問題1…), JLPT testlarida esa test qismlari va tinglash savollarini topadi. Bu kitobdagi «dars tugadi» belgilari qaytadan boshlanadi.',
+  'fl.done': 'Topilgan darslar: {n}. Sahifa yangilanadi.',
+  'fl.none': 'Matnda dars sarlavhalari topilmadi — kitob o‘zgarishsiz qoldi.',
+  'fl.auto': 'Kitob skan: matnni aniqlab, haqiqiy darslarni qidiryapman…',
   'imp.aiWarnings': 'Kitob matni bo‘yicha avtomatik tekshiruv sun’iy intellekt o‘zi tuzata olmagan joylarni topdi — bu darslarni tekshiring:',
   'imp.log.aiFail': 'AI tahlili bajarilmadi, oflayn natija qoldirildi',
   'imp.log.pagesSaved': '{n} sahifa saqlandi',
@@ -135,6 +140,15 @@ const uz: ImportDict = {
   'admin.owner': 'Egasi',
   'admin.size': 'Hajmi',
   'admin.noImports': 'Hozircha import qilingan darsliklar yo‘q.',
+  'imp.trackKind': 'Bu qanday yozuv',
+  'imp.test': 'Dars testi',
+  'imp.testHint': 'Har qatorda bitta 問題: «問題2 9-14 (4): 3 2 3 4 1 4» — savol raqamlari kitobdagidek, (variantlar soni), javoblar tartib bilan; ? — javob yo‘q (o‘z-o‘zini tekshirish).',
+  'ac.button': 'Audioni tekshirish',
+  'ac.hint': 'Sun’iy intellekt har bir yozuvni (matn / 聴解 / dialog…) va har bir so‘z va misolni tinglaydi: ovoz matnga mosmi? Mos kelmaganini tuzatadi.',
+  'ac.classifying': 'Yozuv turlari aniqlanmoqda…',
+  'ac.verifying': 'So‘z va misollar tekshirilmoqda…',
+  'ac.cuts': '聴解 savollari kesimi tekshirilmoqda…',
+  'ac.tests': 'Test kitob javoblari bilan solishtirilmoqda…',
 };
 
 export default uz;

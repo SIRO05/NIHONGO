@@ -9,11 +9,14 @@ import { HomePage, LevelsPage } from '@/pages/HomePage';
 import { LevelPage } from '@/pages/LevelPage';
 import { GuidePage, SoonPage, SourcesPage } from '@/pages/MiscPages';
 import { ProfilePage } from '@/pages/ProfilePage';
+import { MyKanjiPage } from '@/pages/MyKanjiPage';
+import { RecordingsPage } from '@/pages/RecordingsPage';
+import { ResourceFixesPage } from '@/pages/ResourceFixesPage';
 import { SearchPage } from '@/pages/SearchPage';
 import { SectionPage } from '@/pages/SectionPage';
 import { StatsPage } from '@/pages/StatsPage';
 import { TeacherPage } from '@/pages/TeacherPage';
-import { AllBooksPage, BookPage, LibraryPage } from '@/modules/textbooks/LibraryPages';
+import { AllBooksPage, BookPage, LibraryPage, TestsPage } from '@/modules/textbooks/LibraryPages';
 import { MethodPage, ReviewPage } from '@/modules/textbooks/ReviewPage';
 import { UnitPage } from '@/modules/textbooks/UnitPage';
 import { WordBookPage, WordBookUnitPage } from '@/modules/textbooks/WordBookPages';
@@ -45,10 +48,14 @@ export default function App() {
             <Route path="login" element={<LoginPage />} />
             <Route path="register" element={<RegisterPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="recordings" element={<RecordingsPage />} />
+            <Route path="my-kanji" element={<MyKanjiPage />} />
+            <Route path="fixes" element={<ResourceFixesPage />} />
             <Route path="teacher" element={<RequireRole roles={['teacher', 'admin']}><TeacherPage /></RequireRole>} />
             <Route path="admin" element={<RequireRole roles={['admin']}><AdminPage /></RequireRole>} />
             <Route path="study/:skill" element={<LibraryPage />} />
             <Route path="library" element={<AllBooksPage />} />
+            <Route path="tests" element={<TestsPage />} />
             <Route path="book/:bookId" element={<BookPage />} />
             <Route path="book/:bookId/:unitId" element={<UnitPage />} />
             <Route path="import" element={<Suspense fallback={<Loading />}><ImportPage /></Suspense>} />

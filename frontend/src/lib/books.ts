@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, API_BASE, getToken } from './api';
+import { BUILTIN_BOOKS } from './builtinBooks';
 
 /** Textbook library (grammar / reading / listening). Built by tools/books/build_books.py. */
 export type Skill = 'grammar' | 'reading' | 'listening';
@@ -12,12 +13,15 @@ export const CATEGORIES: Category[] = ['grammar', 'reading', 'listening', 'vocab
 export const isSkill = (c: Category | undefined): c is Skill => !!c && c !== 'exam' && c !== 'vocab';
 /** Where a book lives in the site: its section page and the nav label key. */
 export const sectionOf = (b: { category?: Category }) =>
-  !isSkill(b.category) ? { to: '/library', label: 'nav.library' } : { to: `/study/${b.category}`, label: `nav.${b.category}` };
+  b.category === 'exam' ? { to: '/tests', label: 'nav.tests' }
+    : !isSkill(b.category) ? { to: '/library', label: 'nav.library' } : { to: `/study/${b.category}`, label: `nav.${b.category}` };
 
 export interface Track {
   id: string; // "01-02"
   file: string;
-  kind: string; // listening | dialogue | grammar | speaking | reading | classroom | ...
+  kind: string; // listening (聴解 task) | reading (text read aloud) | dialogue | exercise | words | grammar | speaking | classroom | ...
+  label?: string; // what the user sees: «聴解 問題3・2番», «本文（テキスト）» (tools/classify_tracks.py, the importer)
+  synthetic?: boolean; // made by speech synthesis (tools/tts_book.py), not recorded
   tag: string;
   lesson: number;
   duration: number;
@@ -27,6 +31,21 @@ export interface Track {
   scriptPage?: number; // book page with the (scanned) transcript, when there is no text
 }
 
+/** Kinds of tracks in the order the player groups them, with their icons. */
+export const TRACK_KINDS = ['reading', 'dialogue', 'listening', 'exercise', 'grammar', 'words', 'speaking', 'classroom', 'kanji', 'sounds', 'shadowing', 'tts'];
+export const KIND_ICON: Record<string, string> = {
+  reading: '📖', dialogue: '💬', listening: '🎧', exercise: '✍', grammar: '📐', words: '🗣', speaking: '🎤', classroom: '🏫', tts: '🤖',
+};
+/** «🎧 聴解 問題3・2番» — the kind's icon, the label found for the track (or the kind's name) and 🤖 for synthesis. */
+export function trackTitle(tr: Track, kindName: (kind: string) => string): string {
+  return `${KIND_ICON[tr.kind] ?? '🔊'} ${tr.label || kindName(tr.kind)}${tr.synthetic && !(tr.label ?? '').includes('🤖') ? ' · 🤖' : ''}`;
+}
+
+/** A test of the lesson, numbered as in the book (tools/build_tests.py, or set by the owner): one block per 問題. */
+// label: «1(1)»; doubt: a draft's answer the recognition is not sure of (tools/textbook_tests.py) — the owner checks it
+export interface TestItem { n: number; label?: string; opts: number; a: number | null; track?: string; text?: string; choices?: string[]; doubt?: boolean }
+export interface TestBlock { title: string; items: TestItem[]; page?: number; track?: string }
+
 export interface Unit {
   id: string;
   label: string; // "第1課", "1週1日", ...
@@ -34,6 +53,9 @@ export interface Unit {
   pages: [number, number];
   skills: Skill[];
   tracks?: Track[];
+  test?: TestBlock[];
+  // a test made offline from the answer pages, waiting for the owner's «Проверить тест» (tools/textbook_tests.py)
+  testDraft?: { blocks: TestBlock[]; keyPages: number[]; made?: string };
   answerPages?: [number, number];
   points?: string[]; // grammar patterns taught in this lesson (from the book's contents)
   answerKey?: { q: string; a: string }[]; // official answer key → automatic checking
@@ -105,8 +127,9 @@ export interface Book extends Omit<BookSummary, 'units' | 'tracks' | 'cover' | '
 }
 
 const BASE = import.meta.env.BASE_URL + 'content/books/';
-/** Imported books have ids "my-…" and are served by the API (only to their owner / class, only in the local network). */
-export const isImported = (bookId: string) => bookId.startsWith('my-');
+/** Imported books have ids "my-…" and are served by the API (only to their owner / class, only in the local network).
+ *  In the portable copy they are built in (lib/builtinBooks.ts): same "my-…" id, static files. */
+export const isImported = (bookId: string) => bookId.startsWith('my-') && !BUILTIN_BOOKS.has(bookId);
 export const bookAsset = (bookId: string, path: string) =>
   isImported(bookId) ? `${API_BASE}/imports/${bookId}/files/${path}` : `${BASE}${bookId}/${path}`;
 export const pageUrl = (bookId: string, page: number) => bookAsset(bookId, `p/${String(page).padStart(4, '0')}.webp`);
@@ -170,7 +193,8 @@ export function loadHidden(): Promise<string[]> {
   return api<string[]>('/library/hidden').catch(() => []);
 }
 export const useHiddenBooks = () => useAsync(loadHidden, []);
-export const useBook = (id: string | undefined) => useAsync(() => (id ? loadBook(id) : Promise.reject()), [id]);
+/** ver: a new number loads the book again (after it was saved). */
+export const useBook = (id: string | undefined, ver = 0) => useAsync(() => (id ? loadBook(id) : Promise.reject()), [id, ver]);
 
 export const allUnits = (book: Book) => book.groups.flatMap((g) => g.units);
 export const findUnit = (book: Book, unitId: string) => allUnits(book).find((u) => u.id === unitId);

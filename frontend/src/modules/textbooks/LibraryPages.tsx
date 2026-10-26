@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { Loading } from '@/components/Loading';
 import { useActivity } from '@/hooks/studyTimer';
-import { CardMaker } from '@/modules/importer/CardMaker';
+import { CardMaker, LessonFinder } from '@/modules/importer/CardMaker';
 import { OldMarks } from '@/modules/importer/OldMarks';
 import { useT, type TKey } from '@/i18n';
-import { patchImport } from '@/lib/imports';
-import { bookAsset, CATEGORIES, invalidateLibrary, isSkill, LEVELS, SKILLS, sectionOf, useBook, useHiddenBooks, useLibrary, type BookSummary, type Skill } from '@/lib/books';
+import { audioCheckStatus, patchImport, startAudioCheck, type AudioCheck } from '@/lib/imports';
+import { allUnits, bookAsset, CATEGORIES, invalidateLibrary, isSkill, LEVELS, SKILLS, sectionOf, useBook, useHiddenBooks, useLibrary, type Book, type BookSummary, type Skill } from '@/lib/books';
 import { useAuth } from '@/store/auth';
 import { useStudy, type LastVisit, type UnitState } from '@/store/studyState';
 
@@ -163,6 +163,7 @@ export function AllBooksPage() {
               <div className="row">
                 <h2>{t(`cat.${c}` as TKey)} <span className="muted small">· {list.length}</span></h2>
                 <div className="spacer" />
+                {c === 'exam' && <Link to="/tests" className="btn sm ghost">{t('lib.openSection')} →</Link>}
                 {isSkill(c) && <Link to={`/study/${c}`} className="btn sm ghost">{t('lib.openSection')} →</Link>}
               </div>
               <p className="muted small" style={{ margin: 0 }}>{t(`cat.${c}.desc` as TKey)}</p>
@@ -210,6 +211,7 @@ export function BookPage() {
           <div className="small muted">{t('book.progress', { done, total })}</div>
           {b.source === 'import' && b.mine && <ImportOwnerTools bookId={b.id} share={b.share} />}
           {b.source === 'import' && b.category === 'vocab' && <OldMarks bookId={b.id} book={b} />}
+          {b.source === 'import' && b.mine && chunked(b) && <LessonFinder bookId={b.id} book={b} onDone={() => setTimeout(() => location.reload(), 1500)} />}
           {b.source === 'import' && b.mine && <CardMaker bookId={b.id} book={b} onDone={() => setTimeout(() => location.reload(), 1500)} />}
         </div>
       </div>
@@ -227,6 +229,7 @@ export function BookPage() {
                   <div className="row small muted">
                     <span>{t('unit.pages', { a: u.pages[0], b: u.pages[1] })}</span>
                     {u.tracks?.length ? <span>🎧 {u.tracks.length}</span> : null}
+                    {u.test?.length ? <span>📝 {t('test.count', { n: u.test.reduce((s2, x) => s2 + x.items.length, 0) })}</span> : null}
                   </div>
                 </Link>
               );
@@ -246,6 +249,7 @@ function ImportOwnerTools({ bookId, share }: { bookId: string; share?: 'private'
   return (
     <div className="row" style={{ gap: 8 }}>
       <Link to={`/import/edit/${bookId}`} className="btn sm">✏️ {t('imp.edit')}</Link>
+      <AudioCheckButton bookId={bookId} />
       {(role === 'teacher' || role === 'admin') && (
         <label className="row small" style={{ gap: 6 }} title={t('imp.shareHint')}>
           <input type="checkbox" checked={shared} onChange={(e) => {
@@ -255,6 +259,66 @@ function ImportOwnerTools({ bookId, share }: { bookId: string; share?: 'private'
           }} /> 🎓 {t('imp.share')}
         </label>
       )}
+    </div>
+  );
+}
+
+/** «🤖 Check the audio»: the server hears every track (what it is: text / 聴解 / dialogue…) and every word and example
+ *  (does it say what is written? repaired if not). Runs in the background; the page reloads with the result. */
+function AudioCheckButton({ bookId }: { bookId: string }) {
+  const t = useT();
+  const [st, setSt] = useState<AudioCheck | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    if (st?.state !== 'running') return;
+    const id = setInterval(() => void audioCheckStatus(bookId).then((s) => {
+      setSt(s);
+      if (s.state === 'done') { invalidateLibrary(); setTimeout(() => location.reload(), 1500); }
+    }).catch(() => {}), 4000);
+    return () => clearInterval(id);
+  }, [st?.state, bookId]);
+  return (
+    <span className="row small" style={{ gap: 6 }}>
+      <button className="btn sm" disabled={st?.state === 'running'} title={t('ac.hint')}
+        onClick={() => { setErr(''); startAudioCheck(bookId).then(setSt, (e) => setErr(String(e?.message ?? e))); }}>
+        🤖 {st?.state === 'running' ? t(st.step === 'verify' ? 'ac.verifying' : st.step === 'cuts' ? 'ac.cuts' : st.step === 'tests' ? 'ac.tests' : 'ac.classifying') : t('ac.button')}
+      </button>
+      {st?.state === 'done' && <span className="muted">✓ {st.log?.join(' ')}</span>}
+      {(st?.state === 'error' || err) && <span className="error-text">{st?.error || err}</span>}
+    </span>
+  );
+}
+
+/** Lessons that are only equal parts of pages ("13–18"): the book was a scan when it was imported. */
+const chunked = (b: Book) => { const u = allUnits(b).filter((x) => /^U\d+$/.test(x.id)); return u.length > 2 && u.filter((x) => /^\d+[–-]\d+$/.test(x.title)).length > u.length / 2; };
+
+/** /tests — JLPT tests: the official sample tests and the tests you imported (past exams…), by level. */
+export function TestsPage() {
+  const t = useT();
+  const { books, ready, error, hiddenSet } = useVisibleBooks();
+  const [level, setLevel] = useState<string>('all');
+  useActivity('other');
+  const tests = books.filter((b) => b.category === 'exam' && (level === 'all' || b.level === level));
+  const levels = ['N5', 'N4', 'N3', 'N2', 'N1'].filter((l) => tests.some((b) => b.level === l));
+  return (
+    <div className="stack" style={{ gap: 22 }}>
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <div>
+          <h1>📝 {t('nav.tests')}</h1>
+          <p className="muted" style={{ margin: '6px 0 0' }}>{t('tests.desc')}</p>
+        </div>
+        <div className="spacer" />
+        <ImportButton />
+        <LevelTabs level={level} setLevel={setLevel} />
+      </div>
+      {!ready ? <div className="empty">{error ? t('lib.missing') : t('common.loading')}</div>
+        : tests.length === 0 ? <div className="card empty">{t('lib.empty')}</div>
+        : levels.map((l) => (
+          <section key={l} className="stack" style={{ gap: 12 }}>
+            <h2>{l}</h2>
+            <div className="grid cols-2">{tests.filter((b) => b.level === l).map((b) => <BookCard key={b.id} b={b} hidden={hiddenSet.has(b.id)} />)}</div>
+          </section>
+        ))}
     </div>
   );
 }

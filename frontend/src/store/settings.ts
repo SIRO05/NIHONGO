@@ -21,6 +21,10 @@ interface SettingsState {
   timerRepeat: boolean; // …and reminds every minute after that
   voiceURI: string; // chosen Japanese voice of the device ('' = the best one found)
   speechRate: number; // 0.6 … 1.2
+  // the next track of a lesson starts by itself when one ends (as in the JLPT listening): per kind of book
+  autoNext: { exam: boolean; book: boolean };
+  // study time: 'auto' counts by itself on study pages; 'manual' only after ▶ Старт on the ⏱ clock in the top bar
+  timerMode: 'auto' | 'manual';
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -37,6 +41,8 @@ export const useSettings = create<SettingsState>()(
       timerRepeat: false,
       voiceURI: '',
       speechRate: 0.9,
+      autoNext: { exam: true, book: false },
+      timerMode: 'auto',
       set: (patch) => set(patch),
     }),
     { name: 'nihongo-settings', storage: createJSONStorage(() => safeStorage) },

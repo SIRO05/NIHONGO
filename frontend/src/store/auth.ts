@@ -7,6 +7,8 @@ import type { User } from '@/lib/types';
 import { useProgress } from './progress';
 import { useStudy } from './studyState';
 import { useSettings } from './settings';
+import { moveGuestTime } from '@/lib/guestTime';
+import { useOwnCards } from '@/lib/ownCards';
 
 interface AuthState {
   token: string | null;
@@ -21,6 +23,7 @@ interface AuthState {
 async function onSignedIn(token: string, user: User, set: (s: Partial<AuthState>) => void) {
   set({ token, user });
   void openFileSession();
+  void moveGuestTime(token); // the portable copy: time studied as a guest in this browser goes to the account
   // keep the language choices the visitor already made as a guest
   const { uiLang, transLang } = useSettings.getState();
   if (user.ui_lang !== uiLang || user.trans_lang !== transLang) {
@@ -29,6 +32,8 @@ async function onSignedIn(token: string, user: User, set: (s: Partial<AuthState>
       .catch(() => {});
   }
   await Promise.all([useProgress.getState().attachUser(user.id), useStudy.getState().attachUser(user.id)]);
+  // own kanji cards a guest made in this browser go to the account
+  void useOwnCards.getState().moveGuestCards().catch(() => 0).then(() => useOwnCards.getState().load(true));
 }
 
 export const useAuth = create<AuthState>()(

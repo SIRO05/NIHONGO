@@ -18,6 +18,7 @@ export interface Source {
   outline: OutlineItem[];
   title?: string; // PDF metadata
   audio: { id: string; name: string; duration: number; segments: [number, number][]; file: string }[];
+  ocr?: boolean; // the text was recognised from a scan: its lines hold noise, titles only from the contents
 }
 export type Method = 'outline' | 'headings' | 'chunks' | 'ai' | 'words';
 export interface Report {
@@ -57,6 +58,9 @@ const matchNum = (p: Pattern, text: string) => {
   return raw ? { num: toNum(raw), label: m[0].trim(), rest: text.slice((m.index ?? 0) + m[0].length) } : null;
 };
 
+/** A heading's neighbour that is not a title: furigana, a section word (単語, 文法の練習…), a page number. */
+const notTitle = (s: string) => s.length < 2 || /^[ぁ-ゟ\s]{1,6}$/.test(s) || /^[0-9０-９\s]+$/.test(s)
+  || /^(単語|文法の練習|まとめの練習|例文|もんだい|問題|練習|確認|ことば|会話)$/.test(s.trim());
 const cleanTitle = (s: string) => s.replace(/^[\s　:：・\-–—.．、]+/, '').replace(/[.．…・\s　]{3,}\s*\d+\s*$/, '').replace(/\s*\d+\s*$/, '').trim().slice(0, 60);
 /** Lines that may be headings: the top of the page and text set larger than the body. */
 const headLines = (p: PageText) => p.lines.filter((l, i) => i < 5 || l.size >= p.body * 1.25).map((l) => l.text);
@@ -99,6 +103,29 @@ function findSection(pages: PageText[], from: number, re: RegExp): number | null
   return null;
 }
 
+// ---------------------------------------------------------------- JLPT tests
+/** The parts of a JLPT test (each has its own cover page): they become the groups, 問題1… inside them the lessons. */
+const EXAM_PARTS: [string, RegExp][] = [
+  ['言語知識（文字・語彙）', /^(?:N[1-5]\s*)?(?:言語知識\s*[（(]\s*)?文字\s*[・･·]\s*語彙(?:\s*[)）])?\s*$|言語知識\s*[（(]\s*文字\s*[・･·]\s*語彙/],
+  ['言語知識（文法）・読解', /^(?:N[1-5]\s*)?(?:言語知識\s*[（(]\s*)?文法\s*[)）]?\s*[・･·]\s*読解\s*$|言語知識\s*[（(]\s*文法\s*[)）]\s*[・･·]?\s*読解/],
+  ['聴解', /^(?:N[1-5]\s*)?聴\s*解\s*$/],
+];
+/** A listening script / answer key without a 聴解 heading: its pages are dialogues (「男：…」「女：…」, 「1番 正解」). */
+const listeningPage = (p: PageText) => p.lines.filter((l) => /^\s*(?:男|女)\s*[:：]|\d\s*番\s*正解/.test(l.text)).length >= 3;
+function examParts(pages: PageText[], before: number): { title: string; page: number }[] {
+  const out: { title: string; page: number }[] = [];
+  for (const [title, re] of EXAM_PARTS) {
+    const p = pages.find((x) => x.n < before && headLines(x).slice(0, 8).some((l) => re.test(l.trim()))
+      && EXAM_PARTS.filter(([, r]) => x.lines.some((l) => r.test(l.text.trim()))).length === 1); // not the answer sheet
+    if (p && !out.some((o) => o.page === p.n)) out.push({ title, page: p.n });
+  }
+  if (!out.some((o) => o.title === '聴解')) {
+    const first = pages.find((x) => x.n < before && x.n > Math.max(0, ...out.map((o) => o.page)) && listeningPage(x));
+    if (first) out.push({ title: '聴解', page: first.n });
+  }
+  return out.sort((a, b) => a.page - b.page);
+}
+
 // ---------------------------------------------------------------- structure
 interface Start { page: number; label: string; title: string; num: number; group?: string; lesson?: boolean }
 
@@ -123,7 +150,13 @@ function fromOutline(items: OutlineItem[], pageCount: number): { groups: { title
   return { groups, starts };
 }
 
-function fromHeadings(pages: PageText[]): { groups: { title: string; page: number }[]; starts: Start[]; toc: number[]; word: string } | null {
+/** One way to write a lesson label, whatever the scan shows (「2課」 → 「第2課」). */
+const LABEL: Record<string, (n: number) => string> = {
+  week: (n) => `第${n}週`, part: (n) => `第${n}部`, day: (n) => `${n}日目`, ka: (n) => `第${n}課`, kai: (n) => `第${n}回`,
+  sho: (n) => `第${n}章`, unit: (n) => `Unit ${n}`, mondai: (n) => `問題${n}`,
+};
+
+function fromHeadings(pages: PageText[], ocr = false): { groups: { title: string; page: number }[]; starts: Start[]; toc: number[]; word: string } | null {
   // table-of-contents pages mention many lessons at once — they are used for titles, never as lesson starts
   const toc = pages.filter((p) => PATTERNS.some((pat) => new Set(p.lines.map((l) => matchNum(pat, l.text)?.num).filter((x) => x !== undefined)).size >= 3)).map((p) => p.n);
   const tocTitles = new Map<string, string>();
@@ -146,13 +179,19 @@ function fromHeadings(pages: PageText[]): { groups: { title: string; page: numbe
         if (!m) continue;
         if (out.length && out[out.length - 1].num === m.num) break; // the same lesson continues
         const next = lines[i + 1] && lines[i + 1].length <= 40 && !PATTERNS.some((q) => q.re.test(lines[i + 1])) ? lines[i + 1] : '';
-        out.push({ page: p.n, num: m.num, label: m.label, title: cleanTitle(m.rest) || tocTitles.get(`${pat.key}${m.num}`) || cleanTitle(next) });
+        const own = cleanTitle(m.rest), after = cleanTitle(next);
+        const toc = tocTitles.get(`${pat.key}${m.num}`);
+        out.push({ page: p.n, num: m.num, label: LABEL[pat.key]?.(m.num) ?? m.label,
+          title: ocr ? (toc ?? '') : (notTitle(own) ? '' : own) || toc || (notTitle(after) ? '' : after) });
         break;
       }
     }
-    return out;
+    // a number going backwards that nothing continues (…13, 14, 「3課」 in an example sentence) is not a lesson
+    return out.filter((s, i) => !(i && s.num < out[i - 1].num && out[i + 1]?.num !== s.num + 1));
   };
-  const unitPats = PATTERNS.filter((p) => p.level === 'unit').map((p) => ({ p, h: hits(p) })).sort((a, b) => b.h.length - a.h.length);
+  // 問題N are a book's exercises: lessons only when the book has no other headings (JLPT tests)
+  const unitPats = PATTERNS.filter((p) => p.level === 'unit').map((p) => ({ p, h: hits(p) }))
+    .sort((a, b) => Number(a.p.key === 'mondai' && b.h.length >= 3) - Number(b.p.key === 'mondai' && a.h.length >= 3) || b.h.length - a.h.length);
   const groupPats = PATTERNS.filter((p) => p.level === 'group').map((p) => ({ p, h: hits(p) })).sort((a, b) => b.h.length - a.h.length);
   let best = unitPats[0];
   let groups: { title: string; page: number }[] = [];
@@ -190,20 +229,55 @@ function points(pages: PageText[], a: number, b: number): string[] {
 }
 
 // ---------------------------------------------------------------- audio placement
+/** The file's own name as books print it next to an exercise: "N3-12.mp3" → 「N3-12」「N3‐12」「N3_12」. */
+function nameRe(name: string): RegExp | null {
+  const m = /^([A-Za-zＡ-Ｚ]+[0-9]?)[\s_\-－–‐ー]*0*(\d{1,3})$/.exec(name.replace(/\.[^.]+$/, '').trim());
+  return m ? new RegExp(`(?<![A-Za-z])${m[1]}\\s*[-－–‐ー_]?\\s*0*${m[2]}(?![0-9])`) : null;
+}
+
 function mentionRe(id: string): RegExp {
   const [a, b] = id.replace(/_\d+$/, '').split('-').map((x) => String(Number(x)));
   if (b !== undefined) return new RegExp(`(?<![\\d.])0?${a}\\s*[-－–‐_]\\s*0?${b}(?![\\d])`);
   return new RegExp(`(?:CD|ＣＤ|トラック|Track|TRACK|track|♪|🎧|🔊|音声|No\\.?)\\s*0?${a}(?!\\d)`);
 }
 
-function placeTracks(src: Source, units: Unit[], script?: [number, number]) {
+// what kind of recording a track is, from words in its file name or in the line of the book that mentions it
+const KIND_WORDS: [string, RegExp][] = [
+  ['listening', /聴解|ちょうかい|choukai|chokai|chōkai|listening|聞き取り|kikitori|問題\s*\d|mondai/i],
+  ['dialogue', /会話|かいわ|kaiwa|dialog|conversation/i],
+  ['exercise', /練習|れんしゅう|renshu|exercise|drill|practice|ドリル/i],
+  ['words', /単語|たんご|語彙|tango|goi|vocab|words?\b/i],
+  ['grammar', /例文|文型|文法|reibun|bunkei|bunpou?|grammar/i],
+  ['reading', /本文|ほんぶん|honbun|読解|dokkai|reading|text|朗読|スクリプト/i],
+];
+export function guessKind(...texts: string[]): string | null {
+  for (const t of texts) for (const [kind, re] of KIND_WORDS) if (t && re.test(t)) return kind;
+  return null;
+}
+export function examLabel(id: string): string | undefined {
+  const m = /^(\d+)-(\d+)$/.exec(id);
+  if (!m) return undefined;
+  const n = Number(m[1]), q = Number(m[2]);
+  return n === 0 ? '聴解・はじめに' : q === 0 ? `聴解 問題${n}・説明と例` : `聴解 問題${n}・${q}番`;
+}
+
+/** `listen`: a test's listening lessons — its tracks (1-03 = 問題1 3番) go there by number, never by a page mention. */
+function placeTracks(src: Source, units: Unit[], script?: [number, number], listen?: Unit[], category?: Category) {
   const inScript = (p: number) => !!script && p >= script[0] && p <= script[1];
   let placed = 0;
   const loose: Track[] = [];
   for (const a of src.audio) {
     const tr: Track = { id: a.id, file: a.file, kind: 'listening', tag: a.name, lesson: Number(a.id.split('-')[0]) || 0, duration: a.duration, segments: a.segments };
+    if (listen) {
+      tr.label = examLabel(tr.id);
+      const unit = listen.find((u) => toNum((/[0-9０-９]+|[一二三四五六七八九十]+/.exec(u.label) ?? [''])[0]) === tr.lesson) ?? listen[0];
+      (unit.tracks ??= []).push(tr); placed++;
+      continue;
+    }
     const re = mentionRe(a.id);
-    const pages = src.pages.filter((p) => p.lines.some((l) => re.test(l.text))).map((p) => p.n);
+    const byName = nameRe(a.name);
+    const said = (t: string) => re.test(t) || !!byName?.test(t);
+    const pages = src.pages.filter((p) => p.lines.some((l) => said(l.text))).map((p) => p.n);
     const task = pages.find((p) => !inScript(p) && units.some((u) => p >= u.pages[0] && p <= u.pages[1] && u.id !== 'INTRO'));
     const sp = pages.find(inScript);
     if (sp) {
@@ -217,6 +291,10 @@ function placeTracks(src: Source, units: Unit[], script?: [number, number]) {
     }
     let unit = task ? units.find((u) => task >= u.pages[0] && task <= u.pages[1]) : undefined;
     if (task) tr.page = task;
+    // the kind: the file name first (聴解_03.mp3, kaiwa-2.mp3), then the line of the book that mentions the track
+    const mention = task ? src.pages[task - 1].lines.map((l) => l.text).findIndex((l) => said(l)) : -1;
+    const near = task && mention >= 0 ? src.pages[task - 1].lines.slice(Math.max(0, mention - 2), mention + 1).map((l) => l.text).join(' ') : '';
+    tr.kind = guessKind(a.name, near) ?? (category === 'vocab' ? 'words' : tr.kind);
     if (!unit && tr.lesson) unit = units.find((u) => /\d/.test(u.label) && toNum((/[0-9０-９]+|[一二三四五六七八九十]+/.exec(u.label) ?? [''])[0]) === tr.lesson && u.id.startsWith('U'));
     if (unit) { (unit.tracks ??= []).push(tr); placed++; } else loose.push(tr);
   }
@@ -227,7 +305,9 @@ function placeTracks(src: Source, units: Unit[], script?: [number, number]) {
 export function analyze(src: Source): { book: Book; report: Report } {
   const n = src.pageCount;
   // a scan (or a partly scanned book): most pages have no text layer
-  const scanned = src.pages.filter((p) => p.chars >= 20).length < n * 0.5;
+  // …or a text layer that is garbage (a bad OCR made earlier: 「H*ffiHtffiA?」): almost no Japanese in it
+  const jp = src.pages.reduce((a, p) => a + p.lines.reduce((b, l) => b + (l.text.match(/[ぁ-ゟァ-ヿ一-鿿]/g)?.length ?? 0), 0), 0);
+  const scanned = src.pages.filter((p) => p.chars >= 20).length < n * 0.5 || jp < src.pages.reduce((a, p) => a + p.chars, 0) * 0.15;
   const head = [src.fileName, src.title ?? ''].join(' ');
   const firstText = src.pages.slice(0, 12).map(allText).join('\n');
   const category = guessCategory(head, firstText, src.audio.length > 0);
@@ -242,7 +322,12 @@ export function analyze(src: Source): { book: Book; report: Report } {
   let method: Method = 'chunks';
   let found: { groups: { title: string; page: number }[]; starts: Start[]; toc?: number[]; word?: string } | null = fromOutline(src.outline, n);
   if (found) method = 'outline';
-  else if ((found = fromHeadings(src.pages))) method = 'headings';
+  else if ((found = fromHeadings(src.pages, src.ocr))) method = 'headings';
+  const parts = category === 'exam' ? examParts(src.pages, backStart) : [];
+  if (parts.length >= 2) { // a test: its parts are the lessons (問題1… are only the tasks inside them)
+    found = { groups: [], starts: parts.map((g, i) => ({ page: g.page, num: i + 1, label: g.title, title: g.title })) };
+    method = 'headings';
+  }
   let starts = (found?.starts ?? []).filter((s) => s.page < backStart);
   if (starts.length < 2) {
     method = 'chunks';
@@ -278,7 +363,8 @@ export function analyze(src: Source): { book: Book; report: Report } {
   if (back.length) groups.push({ title: '付録', units: back });
 
   const all = groups.flatMap((g) => g.units);
-  const { placed, loose } = placeTracks(src, all, scriptPages);
+  const listen = groups.find((g) => /聴解/.test(g.title))?.units ?? all.filter((u) => /聴解/.test(u.title));
+  const { placed, loose } = placeTracks(src, all, scriptPages, category === 'exam' && listen.length ? listen : undefined, category);
   if (loose.length) groups.push({ title: '🎧 Audio', units: [{ id: 'AUDIO', label: '🎧', title: 'Audio', pages: [1, 1], skills: ['listening'], tracks: loose }] });
   for (const u of all) if (u.tracks?.length && !u.skills.includes('listening')) u.skills = [...u.skills, 'listening'];
 

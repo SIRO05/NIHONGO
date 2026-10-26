@@ -7,8 +7,9 @@ import { Quiz } from '@/modules/kanji/Quiz';
 import { WordList } from '@/modules/kanji/WordList';
 import { Loading } from '@/components/Loading';
 import { useDictIndex, useShareMarks } from './wordbook';
+import { Writing } from '@/modules/kanji/Writing';
 
-type Mode = 'cards' | 'list' | 'quiz';
+type Mode = 'cards' | 'list' | 'quiz' | 'write';
 
 /** The lesson's words (word books): the dictionary's cards, list and test, with the book's own audio. A word that is
  *  also in the dictionary has the dictionary's id, so «знаю/учу» is the same here and in «Словарь». */
@@ -23,13 +24,14 @@ export function WordsPanel({ book, unit }: { book: Book; unit: Unit }) {
   return (
     <div className="stack" style={{ gap: 12 }}>
       <div className="tabs">
-        {(['cards', 'list', 'quiz'] as Mode[]).map((m) => (
+        {(['cards', 'list', 'quiz', 'write'] as Mode[]).map((m) => (
           <button key={m} className={mode === m ? 'active' : ''} onClick={() => setMode(m)}>{t(`section.${m}`)}</button>
         ))}
       </div>
       {mode === 'cards' && <FlashCards words={words} sectionLabel={() => [unit.label, unit.title]} />}
       {mode === 'list' && <WordList words={words} />}
       {mode === 'quiz' && <Quiz words={words} distractors={others} scope={`${book.id}:${unit.id}`.slice(0, 30)} />}
+      {mode === 'write' && <Writing words={words} />}
     </div>
   );
 }

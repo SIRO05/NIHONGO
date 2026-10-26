@@ -11,20 +11,22 @@ import { Quiz } from '@/modules/kanji/Quiz';
 import { WordList } from '@/modules/kanji/WordList';
 import { sectionStats, useProgress } from '@/store/progress';
 import { useDictIndex, useShareMarks } from './wordbook';
+import { BUILTIN_BOOKS } from '@/lib/builtinBooks';
+import { Writing } from '@/modules/kanji/Writing';
 
 /**
  * Word books in «Словарь»: the words of your imported word and kanji books (Tango, 総まとめ 語彙/漢字…), lesson by
  * lesson, with the dictionary's cards, list and test. A word that is also in the dictionary has one mark everywhere.
  */
-type Tab = 'cards' | 'list' | 'quiz';
-const ACTIVITY: Record<Tab, Activity> = { cards: 'kanji_cards', list: 'kanji_list', quiz: 'quiz' };
+type Tab = 'cards' | 'list' | 'quiz' | 'write';
+const ACTIVITY: Record<Tab, Activity> = { cards: 'kanji_cards', list: 'kanji_list', quiz: 'quiz', write: 'kanji_writing' };
 const hasWords = (b: Book) => allUnits(b).some((u) => u.words?.length);
 
 /** On the «Словарь» page: the user's word books with their progress. */
 export function WordBookList() {
   const t = useT();
   const lib = useLibrary();
-  const books = (lib.data ?? []).filter((b) => b.source === 'import' && b.category === 'vocab');
+  const books = (lib.data ?? []).filter((b) => (b.source === 'import' || BUILTIN_BOOKS.has(b.id)) && b.category === 'vocab');
   if (!books.length) return null;
   return (
     <section className="stack" style={{ gap: 12 }}>
@@ -145,13 +147,14 @@ export function WordBookUnitPage() {
         <span className="small muted">{t('level.progress', { known: p.known, total: p.total })}</span>
       </div>
       <div className="tabs" style={{ alignSelf: 'flex-start' }}>
-        {(['cards', 'list', 'quiz'] as Tab[]).map((tb) => (
+        {(['cards', 'list', 'quiz', 'write'] as Tab[]).map((tb) => (
           <button key={tb} className={tab === tb ? 'active' : ''} onClick={() => setParams({ tab: tb }, { replace: true })}>{t(`section.${tb}`)}</button>
         ))}
       </div>
       {tab === 'cards' && <FlashCards words={words} sectionLabel={() => [unit.label, unit.title]} />}
       {tab === 'list' && <WordList words={words} />}
       {tab === 'quiz' && <Quiz words={words} distractors={others} scope={`${b.id}:${unit.id}`.slice(0, 30)} />}
+      {tab === 'write' && <Writing words={words} />}
       <div className="row" style={{ marginTop: 12 }}>
         {prev ? <button className="btn" onClick={() => nav(`/wordbook/${b.id}/${prev.id}?tab=${tab}`)}>← {t('section.prev')}</button> : <span />}
         <div className="spacer" />

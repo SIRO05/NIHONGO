@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Level, LevelId, TransLang, Word } from './types';
+import { findInSentence } from './highlight';
+import type { SoundFix } from './audioFixes';
+import type { Sound } from '@/components/AudioButton';
 
 const BASE = import.meta.env.BASE_URL + 'content/';
 
@@ -28,7 +31,8 @@ export function loadWords(level: LevelId): Promise<Word[]> {
 }
 
 export function audioUrl(path: string): string {
-  return path.startsWith('/') || path.includes('://') ? path : BASE + path; // imported books: an API address
+  // imported books: an API address; books built into the portable copy: already a content address (bookAsset)
+  return path.startsWith('/') || path.includes('://') || path.startsWith(BASE) ? path : BASE + path;
 }
 
 type Async<T> = { data: T | null; error: boolean };
@@ -57,8 +61,13 @@ export const useAllWords = () =>
 export const idPrefix = (lv: Pick<Level, 'id' | 'idPrefix'>) => lv.idPrefix ?? `${lv.id}-`;
 
 /** The device voice always gets kana: the word's reading, and the example's reading made by tools/build_vocab.py. */
-export const wordSound = (w: Word) => ({ path: w.audio.word, text: w.reading, exact: true });
-export const exampleSound = (w: Word) => ({ path: w.audio.example, text: w.ex.kana || w.ex.ja, exact: w.audio.example ? !w.audio.exampleApprox : !!w.ex.kana });
+const soundFix = (w: Word, part: 'word' | 'example'): SoundFix => ({
+  key: `${w.fix?.key ?? `dict:${w.id}`}:${part}`, label: part === 'word' ? w.word : w.ex.ja,
+  reading: part === 'word' ? w.reading : w.ex.kana, book: w.fix?.book, own: w.fix?.own, clip: w.fix?.[part],
+});
+const own = (w: Word) => w.id.startsWith('own-'); // own cards: the user's own voice, nothing to report
+export const wordSound = (w: Word): Sound => ({ path: w.audio.word, text: w.reading, exact: true, fix: own(w) ? undefined : soundFix(w, 'word') });
+export const exampleSound = (w: Word): Sound => ({ path: w.audio.example, text: w.ex.kana || w.ex.ja, exact: w.audio.example ? !w.audio.exampleApprox : !!w.ex.kana, fix: own(w) ? undefined : soundFix(w, 'example') });
 
 /** If the text in `lang` is a stand-in from another language, return that language ("ru"), else null. */
 export function fallbackLang(w: Word, field: 'tr' | 'ex', lang: TransLang): string | null {
@@ -74,14 +83,10 @@ export function findSection(levels: Level[], key: string) {
 }
 
 /** Return [before, match, after] so the studied word can be highlighted inside its example sentence. */
-export function splitHighlight(sentence: string, word: string, exact?: string): [string, string, string] {
+/** The word inside its example: the form saved at build time (`exact`) if it is there, otherwise found by its
+ *  conjugations and reading (lib/highlight.ts: 行く → 行った, 高い → 高かった, 分かる → わかります). */
+export function splitHighlight(sentence: string, word: string, exact?: string, reading?: string, kana?: string): [string, string, string] {
   const at = exact ? sentence.indexOf(exact) : -1;
   if (exact && at >= 0) return [sentence.slice(0, at), exact, sentence.slice(at + exact.length)];
-  const clean = word.replace(/（.*?）|\(.*?\)|〜|～/g, '');
-  for (let len = clean.length; len >= 1; len--) {
-    const part = clean.slice(0, len);
-    const i = sentence.indexOf(part);
-    if (i >= 0 && (len >= 2 || clean.length === 1)) return [sentence.slice(0, i), part, sentence.slice(i + len)];
-  }
-  return [sentence, '', ''];
+  return findInSentence(sentence, word, reading, kana);
 }

@@ -1,15 +1,16 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
-from .config import get_settings
+from .config import BACKEND_DIR, get_settings
 from .db import Base, SessionLocal, engine
 from .legacy_ids import migrate_progress
 from .models import User
-from .routers import admin, auth, groups, imports, library, state, study
+from .routers import admin, audio, auth, cards, groups, imports, library, state, study
 from .security import hash_password
 
 
@@ -38,12 +39,30 @@ def create_app() -> FastAPI:
     app = FastAPI(title='Nihongo API', version='0.1.0', lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins, allow_credentials=True,
                        allow_methods=['*'], allow_headers=['*'])
-    for r in (auth.router, study.router, state.router, groups.router, admin.router, library.router, imports.router):
+    for r in (auth.router, study.router, state.router, groups.router, admin.router, library.router, imports.router, audio.router, cards.router):
         app.include_router(r, prefix='/api')
 
     @app.get('/api/health')
     def health():
         return {'ok': True}
+
+    if get_settings().serve_site:
+        site, public = BACKEND_DIR.parent / 'frontend' / 'dist', BACKEND_DIR.parent / 'frontend' / 'public'
+
+        # lists and the page itself are checked for a newer version every time (the book list changes when books are
+        # added); pictures, audio and the hashed scripts may be kept by the browser
+        fresh = {'Cache-Control': 'no-cache'}
+
+        @app.get('/{path:path}', include_in_schema=False)
+        def site_file(path: str):
+            """The built site; content (book pages, audio, word lists) straight from frontend/public — as Caddy does."""
+            if path.startswith('api/'):
+                raise HTTPException(404, 'Not found')
+            for root in (site, public):
+                f = (root / path).resolve()
+                if path and f.is_file() and root.resolve() in f.parents:
+                    return FileResponse(f, headers=fresh if f.suffix in ('.json', '.html') else None)
+            return FileResponse(site / 'index.html', headers=fresh)  # the app's own pages (#/…) all start from index.html
 
     return app
 

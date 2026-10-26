@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     # Optional Claude analysis of imported books (otherwise only the built-in offline analyzer is used).
     # ANTHROPIC_API_KEY in the environment works too.
     anthropic_api_key: str | None = None
+    # Serve the built site (frontend/dist, `npm run build`) and its content from this server too — no Node.js needed
+    # (start.sh does this when Node.js is missing, e.g. a copy of the site on another laptop).
+    serve_site: bool = False
     ai_model: str = 'claude-opus-5-5'
 
     @field_validator('database_url')

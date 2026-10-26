@@ -2,3 +2,6 @@
 # Works offline after the first run (the Japanese model is downloaded once). Not for Termux: run the site on a computer.
 rapidocr==3.10.0
 onnxruntime==1.31.0
+# tools/import_book.py (import a book from a folder without the browser): PDF pages and text
+pymupdf==1.28.2
+pillow

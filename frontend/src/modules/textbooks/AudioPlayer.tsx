@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSettings } from '@/store/settings';
 import { useT } from '@/i18n';
 import { bookAsset, type Track } from '@/lib/books';
 import { clock } from '@/lib/format';
@@ -29,7 +30,10 @@ function similarity(a: string, b: string) {
  * Listening player: speed, A–B loop, phrase-by-phrase navigation (phrases = speech between pauses),
  * shadowing (auto pause after each phrase), transcript hidden until requested, dictation, self-recording.
  */
-export function AudioPlayer({ bookId, track, onAddCard, onOpenPage }: { bookId: string; track: Track; onAddCard?: () => void; onOpenPage?: (p: number) => void }) {
+/** `onNext`: the lesson has a next track — with 「подряд」 on it starts when this one ends (JLPT listening). */
+export function AudioPlayer({ bookId, track, onAddCard, onOpenPage, onNext, exam = false, autoStart = false }: {
+  bookId: string; track: Track; onAddCard?: () => void; onOpenPage?: (p: number) => void; onNext?: () => void; exam?: boolean; autoStart?: boolean;
+}) {
   const t = useT();
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -43,6 +47,9 @@ export function AudioPlayer({ bookId, track, onAddCard, onOpenPage }: { bookId: 
   const [typed, setTyped] = useState('');
   const [score, setScore] = useState<number | null>(null);
   const [added, setAdded] = useState(false);
+  const autoNext = useSettings((s) => s.autoNext) ?? { exam: true, book: false };
+  const setSettings = useSettings((s) => s.set);
+  const chain = exam ? autoNext.exam : autoNext.book;
   const stopAt = useRef<number | null>(null);
   const shadowTimer = useRef<ReturnType<typeof setTimeout>>();
   const segs = useMemo(() => (track.segments?.length ? track.segments : [[0, track.duration || 0]] as [number, number][]), [track]);
@@ -103,8 +110,9 @@ export function AudioPlayer({ bookId, track, onAddCard, onOpenPage }: { bookId: 
   return (
     <div className="player stack" style={{ gap: 10 }}>
       <audio ref={audio} src={bookAsset(bookId, track.file)} preload="metadata"
-        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
-        onTimeUpdate={onTime} onLoadedMetadata={() => setDuration(a().duration)} />
+        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+        onEnded={() => { setPlaying(false); if (chain && mode === 'free' && onNext) onNext(); }}
+        onTimeUpdate={onTime} onLoadedMetadata={() => { setDuration(a().duration); if (autoStart) void a().play().catch(() => {}); }} />
       <div className="row" style={{ gap: 8 }}>
         <button className="btn primary icon" onClick={toggle} aria-label="play">{playing ? '❚❚' : '▶'}</button>
         <div style={{ flex: 1, minWidth: 120 }}>
@@ -123,6 +131,12 @@ export function AudioPlayer({ bookId, track, onAddCard, onOpenPage }: { bookId: 
         </div>
       </div>
 
+      {onNext !== undefined && (
+        <label className="row small" style={{ gap: 6, cursor: 'pointer' }} title={t('player.chainHint')}>
+          <input type="checkbox" checked={chain} onChange={(e) => setSettings({ autoNext: { ...autoNext, [exam ? 'exam' : 'book']: e.target.checked } })} />
+          ⏭ {t('player.chain')}
+        </label>
+      )}
       <div className="row" style={{ gap: 6 }}>
         <button className="btn sm" onClick={() => { a().currentTime = Math.max(0, a().currentTime - 3); }}>↺ 3s</button>
         <button className="btn sm" title={t('player.prevPhrase')} onClick={() => playPhrase(phrase - 1)}>⏮</button>

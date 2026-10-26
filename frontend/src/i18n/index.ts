@@ -17,15 +17,19 @@ import vocabEn, { type VocabDict } from './locales/vocab.en';
 import vocabJa from './locales/vocab.ja';
 import vocabRu from './locales/vocab.ru';
 import vocabUz from './locales/vocab.uz';
+import audioEn, { type AudioDict } from './locales/audio.en';
+import audioJa from './locales/audio.ja';
+import audioRu from './locales/audio.ru';
+import audioUz from './locales/audio.uz';
 
-export type TKey = BaseKey | keyof StudyDict | keyof ImportDict | keyof VocabDict;
+export type TKey = BaseKey | keyof StudyDict | keyof ImportDict | keyof VocabDict | keyof AudioDict;
 type Dict = Record<TKey, string>;
-const en: Dict = { ...baseEn, ...studyEn, ...importEn, ...vocabEn };
+const en: Dict = { ...baseEn, ...studyEn, ...importEn, ...vocabEn, ...audioEn };
 const dicts: Record<Lang, Dict> = {
   en,
-  ja: { ...baseJa, ...studyJa, ...importJa, ...vocabJa },
-  ru: { ...baseRu, ...studyRu, ...importRu, ...vocabRu },
-  uz: { ...baseUz, ...studyUz, ...importUz, ...vocabUz },
+  ja: { ...baseJa, ...studyJa, ...importJa, ...vocabJa, ...audioJa },
+  ru: { ...baseRu, ...studyRu, ...importRu, ...vocabRu, ...audioRu },
+  uz: { ...baseUz, ...studyUz, ...importUz, ...vocabUz, ...audioUz },
 };
 
 export function translate(lang: Lang, key: TKey, vars?: Record<string, string | number>): string {

@@ -25,3 +25,6 @@ frontend/dist/
 .vscode
 # archive of content-src (copyrighted data) — never commit
 content-src.zip
+
+# copy of the site for a flash drive (paid books inside) — never commit
+nihongo.db.before-update

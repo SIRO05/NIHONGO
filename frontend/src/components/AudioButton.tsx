@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useT } from '@/i18n';
 import { audioUrl } from '@/lib/content';
 import { useSettings } from '@/store/settings';
+import { fixedUrl, useAudioFixes, type SoundFix } from '@/lib/audioFixes';
+
+const SoundFixDialog = lazy(() => import('./SoundFixDialog'));
 
 /**
  * What a 🔊 button plays: a recorded file if there is one, otherwise `text` spoken by the device (speech synthesis).
@@ -10,7 +13,8 @@ import { useSettings } from '@/store/settings';
  * it never misreads kana, while kanji can be read wrongly (行った: いった / おこなった). `exact: false` marks text
  * that is read from kanji, so the site can say «возможны неточности».
  */
-export interface Sound { path?: string; text?: string; exact?: boolean; book?: string }
+// url: a file of the site itself; fix: what it is the sound of — «⚑ Неверный звук» and its corrections (lib/audioFixes.ts)
+export interface Sound { path?: string; url?: string; text?: string; exact?: boolean; book?: string; fix?: SoundFix }
 
 type Notice = 'noVoice' | 'noSpeech' | null;
 const useNotice = create<{ notice: Notice; show: (n: Notice) => void }>((set) => ({ notice: null, show: (notice) => set({ notice }) }));
@@ -64,6 +68,11 @@ async function speak(text: string, gen: number): Promise<void> {
   });
 }
 
+/** Is a word / example sound playing now (the time controller counts listening as studying)? */
+export function soundPlaying(): boolean {
+  return (!!current && !current.paused && !current.ended) || ('speechSynthesis' in window && speechSynthesis.speaking);
+}
+
 /** Stop whatever is playing or about to play (called when another card / question / lesson is opened). */
 export function stopSound() {
   generation++;
@@ -86,12 +95,22 @@ export function textSound(text: string, reading?: string): Sound | null {
   return ja ? { text: ja, exact: !/[一-鿿々]/.test(ja) } : null;
 }
 
+/** The speech speed of the settings for audio files: 0.9 (the device voice's normal pace) = the file as recorded. */
+export const fileRate = (speechRate = useSettings.getState().speechRate || 0.9) => Math.min(1.5, Math.max(0.5, speechRate / 0.9));
+// moving the slider changes the sound that is playing at once
+useSettings.subscribe((st, prev) => {
+  if (st.speechRate !== prev.speechRate && current) current.playbackRate = fileRate(st.speechRate);
+});
+
 /** Play one sound; starting a new one stops the previous one. Resolves when it has finished. */
-export function playSound({ path, text }: Sound): Promise<void> {
+export function playSound({ path, url, text, fix }: Sound): Promise<void> {
   stopSound();
   const gen = generation;
-  if (!path) return text ? speak(text, gen) : Promise.resolve();
-  const a = new Audio(audioUrl(path));
+  const fixed = fixedUrl(fix); // corrected: for everyone, or by this user for themselves
+  if (!fixed && !path && !url) return text ? speak(text, gen) : Promise.resolve();
+  const a = new Audio(fixed ?? url ?? audioUrl(path!));
+  a.preservesPitch = true; // faster or slower, the voice keeps its pitch
+  a.playbackRate = fileRate();
   current = a;
   return new Promise((resolve) => {
     const end = () => resolve();
@@ -102,13 +121,16 @@ export function playSound({ path, text }: Sound): Promise<void> {
   });
 }
 
-export function AudioButton({ sound, label, onClickCapture }: { sound: Sound; label: string; onClickCapture?: () => void }) {
+export function AudioButton({ sound, label, onClickCapture, flag = true }: { sound: Sound; label: string; onClickCapture?: () => void; flag?: boolean }) {
   const t = useT();
   const [playing, setPlaying] = useState(false);
+  const [fixing, setFixing] = useState(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  const approx = sound.exact === false;
+  const fixed = useAudioFixes((s) => (sound.fix ? s.byKey.get(sound.fix.key) : undefined));
+  const approx = sound.exact === false && !fixed;
   return (
+    <span className="audio-wrap">
     <button
       type="button"
       className={`audio-btn ${playing ? 'playing' : ''}`}
@@ -125,7 +147,17 @@ export function AudioButton({ sound, label, onClickCapture }: { sound: Sound; la
       </svg>
       {label}
       {approx && <sup className="tts-approx" aria-label={t('tts.approx')}>≈</sup>}
+      {fixed && <sup className="tts-approx" title={t(fixed.scope === 'global' ? 'af.fixedAll' : 'af.fixedMine')}>✓</sup>}
     </button>
+    {/* «⚑ Неверный звук»: sent for review, or fixed by the user for themselves */}
+    {flag && sound.fix && (
+      <button type="button" className="audio-flag" title={t('af.flag')} aria-label={t('af.flag')}
+        onClick={(e) => { e.stopPropagation(); setFixing(true); }}>⚑</button>
+    )}
+    {fixing && sound.fix && (
+      <Suspense fallback={null}><SoundFixDialog sound={sound} onClose={() => setFixing(false)} /></Suspense>
+    )}
+    </span>
   );
 }
 
@@ -164,11 +196,14 @@ export function VoiceSettings() {
           {voices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name}</option>)}
         </select>
       ) : <span className="muted">{t('tts.noVoices')}</span>}
+      {/* the speed of every word / example sound (files too, not only the device voice); 0.9 = normal */}
       <label className="row" style={{ gap: 6 }}>{t('tts.rate')}
         <input type="range" min={0.6} max={1.2} step={0.1} value={speechRate} onChange={(e) => set({ speechRate: Number(e.target.value) })} style={{ flex: 1 }} />
-        <span style={{ width: 28 }}>{speechRate.toFixed(1)}</span>
+        <span style={{ width: 44 }}>×{fileRate(speechRate).toFixed(2)}</span>
       </label>
-      <button className="btn sm" onClick={() => void playSound({ text: 'にほんごをべんきょうしています。' })}>▶ {t('tts.test')}</button>
+      {/* «話す速さは、このようになります» — "the speech will be this fast", a recorded file (works without a Japanese voice) */}
+      <button className="btn sm" onClick={() => void playSound({ url: `${import.meta.env.BASE_URL}voice-test.mp3`, text: 'はなすはやさは、このようになります。' })}>▶ {t('tts.test')}</button>
+      <span className="small muted jp">話す速さは、このようになります。</span>
     </div>
   );
 }

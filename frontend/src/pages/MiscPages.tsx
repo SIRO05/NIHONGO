@@ -16,6 +16,7 @@ const VOCAB_SOURCES: [string, string, string, string][] = [
   ['Tatoeba', 'https://tatoeba.org/', 'example sentences, their translations and the word-to-sentence index (jpn_indices)', 'CC BY 2.0 FR'],
   ['Tatoeba audio', 'https://tatoeba.org/', 'recordings of example sentences, each under its author’s license (shown on the card)', 'CC BY / CC BY-NC'],
   ['KANJIDIC2 — EDRDG', 'https://www.edrdg.org/wiki/index.php/KANJIDIC_Project', 'kanji readings and meanings (kanji cards of your books)', 'CC BY-SA 4.0'],
+  ['KanjiVG — Ulrich Apel', 'https://kanjivg.tagaini.net/', 'strokes and stroke order of the kanji (writing practice)', 'CC BY-SA 3.0'],
   ['RapidOCR / PaddleOCR', 'https://github.com/RapidAI/RapidOCR', 'text recognition of scanned pages of your own books (on this computer)', 'Apache-2.0'],
   ['Open JTalk — Nagoya Institute of Technology', 'https://open-jtalk.sourceforge.net/', 'speech synthesis of words and examples (offline audio files)', 'Modified BSD'],
   ['HTS voice “Mei” — Nagoya Institute of Technology', 'https://www.mmdagent.jp/', 'the voice of the word and example audio', 'CC BY 3.0'],

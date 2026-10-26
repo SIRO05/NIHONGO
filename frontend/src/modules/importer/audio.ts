@@ -23,6 +23,9 @@ export async function expandFiles(files: File[]): Promise<File[]> {
 /** A stable, URL-safe track id from the file name: "CD1_03.mp3" → "1-03", "track05.mp3" → "05", "01-02 会話.mp3" → "01-02". */
 export function trackId(name: string, index: number): string {
   // "N5Sample.mp3", "JLPT_N3_01.mp3": the level is not a track number
+  // "CD1-005.mp3", "CD2_12": the first number is the disc, not the lesson — the id keeps "CD1-005"
+  const cd = /^CD\s*(\d{1,2})\D+(\d{1,3})$/i.exec(name.replace(/\.[^.]+$/, '').trim());
+  if (cd) return `CD${cd[1]}-${cd[2].padStart(3, '0')}`;
   const base = name.replace(/\.[^.]+$/, '').replace(/(^|[^A-Za-z])[NＮ][1-5](?![0-9])/g, '$1');
   const [a, b] = base.match(/\d+/g) ?? [];
   if (a && b && a.length <= 3 && b.length <= 3) return `${a.padStart(2, '0')}-${b.padStart(2, '0')}`;

@@ -17,6 +17,10 @@ export const inboxFiles = () => api<InboxFile[]>('/imports/inbox/files');
 export interface OcrStatus { done: number; total: number; error: string; running: boolean }
 export const startOcr = (id: string) => api<OcrStatus>(`/imports/${id}/ocr`, { method: 'POST' });
 export const ocrStatus = (id: string) => api<OcrStatus>(`/imports/${id}/ocr`);
+/** «🤖 Check the audio»: track kinds + every word / example heard and repaired on the server (speech recognition). */
+export interface AudioCheck { state: 'idle' | 'running' | 'done' | 'error'; step?: 'classify' | 'verify' | 'cuts' | 'tests'; log?: string[]; error?: string }
+export const startAudioCheck = (id: string) => api<AudioCheck>(`/imports/${id}/check-audio`, { method: 'POST' });
+export const audioCheckStatus = (id: string) => api<AudioCheck>(`/imports/${id}/check-audio`);
 export const bookFile = <T>(id: string, path: string) => api<T>(`/imports/${id}/files/${path}`);
 
 /** The session cookie lets <img>/<audio> tags load files of imported books (they cannot send the token). */

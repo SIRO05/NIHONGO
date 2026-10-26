@@ -42,6 +42,11 @@ else
     || echo "vocabulary NOT built — read the error above, then run:  python3 tools/build_vocab.py --download"
 fi
 
+# strokes of every kanji for the writing practice (KanjiVG, CC BY-SA): one small file per kanji
+if [ ! -d frontend/public/content/kanjivg ]; then
+  python3 tools/build_kanjivg.py --download || echo "kanji strokes NOT built — run:  python3 tools/build_kanjivg.py --download"
+fi
+
 echo "== 4/4 Textbooks: grammar / reading / listening (pages, audio, transcripts) =="
 if [ ! -f frontend/public/content/books/index.json ] && [ ! -d content-src/books ]; then
   echo "skipped: no content-src/books (upload the built content or content-src, see INSTRUCTION.md)"

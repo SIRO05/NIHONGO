@@ -61,6 +61,11 @@ const en = {
   'mk.made': 'Done: {w} word cards, {k} kanji cards. They are in each lesson’s “Words” tab.',
   'mk.noOcr': 'The book has no text (a scan) and text recognition is not installed on this computer: see the guide, section 6.В.',
   'mk.error': 'Failed',
+  'fl.run': 'Find the lessons in the text',
+  'fl.hint': 'This book is a scan, so its lessons are equal parts of pages for now. The built-in model reads the pages and finds the real lessons (第1課, 1日目, 問題1…), and in JLPT tests the parts of the test and the listening questions. "Lesson done" marks of this book start again.',
+  'fl.done': 'Lessons found: {n}. The page will reload.',
+  'fl.none': 'No lesson headings in the text — the book is left as it is.',
+  'fl.auto': 'The book is a scan: reading the text and finding the real lessons…',
   'imp.aiWarnings': 'The automatic check against the book found places the AI could not fix itself — check these lessons:',
   'imp.log.aiFail': 'AI analysis failed, the offline result is kept',
   'imp.log.pagesSaved': '{n} pages saved',
@@ -134,6 +139,15 @@ const en = {
   'admin.owner': 'Owner',
   'admin.size': 'Size',
   'admin.noImports': 'No imported textbooks yet.',
+  'imp.trackKind': 'What the recording is',
+  'imp.test': 'Lesson test',
+  'imp.testHint': 'One line per 問題: «問題2 9-14 (4): 3 2 3 4 1 4» — question numbers as in the book, (number of options), answers in order; ? = no answer (self-check).',
+  'ac.button': 'Check the audio',
+  'ac.hint': 'AI listens to every track (text / 聴解 / dialogue…) and every word and example: does the sound match the text? What does not is repaired.',
+  'ac.classifying': 'Finding what each track is…',
+  'ac.verifying': 'Checking words and examples…',
+  'ac.cuts': 'Checking where 聴解 questions are cut…',
+  'ac.tests': 'Matching the test with the book’s answers…',
 };
 
 export type ImportDict = typeof en;

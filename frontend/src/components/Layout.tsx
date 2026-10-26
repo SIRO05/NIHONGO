@@ -4,14 +4,18 @@ import { useT, type TKey } from '@/i18n';
 import type { Lang, TransLang } from '@/lib/types';
 import { useAuth } from '@/store/auth';
 import { useSettings } from '@/store/settings';
+import { useTimer } from '@/hooks/studyTimer';
+import { clock } from '@/lib/format';
 import { SpeechNotice, VoiceSettings } from './AudioButton';
 import { ZoomControls } from './Zoom';
+import { PORTABLE } from '@/lib/portable';
+import { useAudioFixes } from '@/lib/audioFixes';
 
 const UI_LANGS: Lang[] = ['ja', 'en', 'ru', 'uz'];
 const TR_LANGS: TransLang[] = ['en', 'ru', 'uz'];
 const NAV: [string, TKey][] = [
   ['/levels', 'nav.levels'], ['/study/grammar', 'nav.grammar'], ['/study/reading', 'nav.reading'],
-  ['/study/listening', 'nav.listening'], ['/library', 'nav.library'], ['/review', 'nav.review'],
+  ['/study/listening', 'nav.listening'], ['/tests', 'nav.tests'], ['/library', 'nav.library'], ['/review', 'nav.review'],
   ['/stats', 'nav.stats'],
 ];
 
@@ -72,6 +76,42 @@ function Dropdown({ label, title, children, align = 'right' }: { label: ReactNod
   );
 }
 
+/** ⏱ in the top bar: study time of this visit, its state, Start/Pause and the mode. Blinks when the manual mode waits for Start. */
+function TimerClock() {
+  const t = useT();
+  const timer = useTimer();
+  const { timerMode, set } = useSettings();
+  const signedIn = !!useAuth((s) => s.user);
+  if (!signedIn && !PORTABLE) return null; // guests are counted only in the portable copy
+  const manual = timerMode === 'manual';
+  const waiting = manual && !timer.running && timer.state !== 'off';
+  const text = { counting: 'tc.counting', idle: 'tc.idle', stopped: 'tc.stopped', off: 'tc.off' }[timer.state] as TKey;
+  return (
+    <Dropdown title={`${t('tc.title')}: ${t(text)}`}
+      label={<span className={`timer-chip ${timer.state} ${waiting ? 'waiting' : ''}`}>⏱{timer.totalSeconds > 0 && <span className="timer-time"> {clock(timer.totalSeconds)}</span>}</span>}>
+      <div className="stack" style={{ gap: 8, minWidth: 250, maxWidth: 300 }}>
+        <div className="dropdown-head"><b>{t('tc.title')}</b><span className="small muted">{t(text)}</span></div>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <span className="small muted">{t('tc.session')}</span><b style={{ fontSize: 18 }}>{clock(timer.totalSeconds)}</b>
+        </div>
+        {manual && (
+          <button className={`btn ${timer.running ? '' : 'primary'}`} onClick={() => timer.setRunning(!timer.running)}>
+            {timer.running ? t('tc.pause') : t('tc.start')}
+          </button>
+        )}
+        <div className="small muted">{t('tc.mode')}</div>
+        {(['auto', 'manual'] as const).map((m) => (
+          <label key={m} className="row small" style={{ gap: 6, alignItems: 'flex-start', flexWrap: 'nowrap', cursor: 'pointer' }}>
+            <input type="radio" name="timer-mode" checked={timerMode === m} onChange={() => { set({ timerMode: m }); timer.setRunning(false); }} />
+            <span>{t(m === 'auto' ? 'tc.auto' : 'tc.manual')}</span>
+          </label>
+        ))}
+        <div className="small muted">{t('tc.hint')}</div>
+      </div>
+    </Dropdown>
+  );
+}
+
 export function Layout() {
   const t = useT();
   const user = useAuth((s) => s.user);
@@ -119,6 +159,7 @@ export function Layout() {
     else document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
   useEffect(() => { document.documentElement.lang = uiLang; }, [uiLang]);
+  useEffect(() => { void useAudioFixes.getState().load(); }, [user?.id]); // corrected sounds: for everyone + one's own
   useEffect(() => { document.documentElement.style.setProperty('--ui-zoom', String(uiScale || 1)); }, [uiScale]);
 
   const links = NAV.map(([to, key]) => <NavLink key={to} to={to}>{t(key)}</NavLink>);
@@ -135,6 +176,7 @@ export function Layout() {
           <div className="nav nav-measure" ref={measureRef} aria-hidden>{NAV.map(([to, key]) => <a key={to}>{t(key)}</a>)}</div>
           <div className="spacer" />
           <div className="top-actions" ref={rightRef}>
+            <TimerClock />
             <NavLink to="/search" className="btn ghost icon" title={t('nav.search')} aria-label={t('nav.search')}>🔍</NavLink>
             <button className="btn ghost icon" title={t('settings.theme')} aria-label={t('settings.theme')}
               onClick={() => set({ theme: isDark ? 'light' : 'dark' })}>{isDark ? '☀️' : '🌙'}</button>
@@ -149,6 +191,8 @@ export function Layout() {
                   <Link className="dropdown-item" to="/profile">👤 {t('nav.profile')}</Link>
                   <Link className="dropdown-item" to="/stats">⏱ {t('nav.stats')}</Link>
                   <Link className="dropdown-item" to="/import">📥 {t('imp.import')}</Link>
+                  <Link className="dropdown-item" to="/recordings">🎙 {t('rec.title')}</Link>
+                  <Link className="dropdown-item" to="/fixes">🛠 {t('af.page')}</Link>
                   {(user.role === 'teacher' || user.role === 'admin') && <Link className="dropdown-item" to="/teacher">🎓 {t('nav.teacher')}</Link>}
                   {user.role === 'admin' && <Link className="dropdown-item" to="/admin">🛠 {t('nav.admin')}</Link>}
                   <button className="dropdown-item" onClick={logout}>↩ {t('nav.logout')}</button>

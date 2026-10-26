@@ -9,7 +9,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..legacy_ids import new_id
 from ..models import ACTIVITIES, CardProgress, QuizResult, TimeLog, User
-from ..schemas import HeartbeatIn, ProgressItem, QuizResultIn, QuizResultOut
+from ..schemas import GuestTimeIn, HeartbeatIn, ProgressItem, QuizResultIn, QuizResultOut
 from ..security import current_user
 from ..stats import user_overview
 
@@ -78,6 +78,34 @@ def heartbeat(data: HeartbeatIn, user: User = Depends(current_user), db: Session
             log.seconds += seconds
     db.commit()
     return {'credited': seconds}
+
+
+@router.post('/time/import')
+def import_guest_time(data: GuestTimeIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Time studied as a guest in this browser goes to the account. A day never gets more than 24 h, days in the
+    future or more than a year back are ignored."""
+    today = date.today()
+    per_day: dict[date, int] = {}
+    for r in db.execute(select(TimeLog.day, TimeLog.seconds).where(TimeLog.user_id == user.id)).all():
+        per_day[r.day] = per_day.get(r.day, 0) + r.seconds
+    credited = 0
+    for row in data.rows:
+        if row.day > today or (today - row.day).days > 366:
+            continue
+        seconds = min(row.seconds, 86400 - per_day.get(row.day, 0))
+        if seconds <= 0:
+            continue
+        activity = row.activity if row.activity in ACTIVITIES else 'other'
+        log = db.scalar(select(TimeLog).where(TimeLog.user_id == user.id, TimeLog.day == row.day,
+                                              TimeLog.activity == activity, TimeLog.scope == row.scope))
+        if log is None:
+            db.add(TimeLog(user_id=user.id, day=row.day, activity=activity, scope=row.scope, seconds=seconds))
+        else:
+            log.seconds += seconds
+        per_day[row.day] = per_day.get(row.day, 0) + seconds
+        credited += seconds
+    db.commit()
+    return {'credited': credited}
 
 
 @router.get('/me/stats')

@@ -6,15 +6,18 @@ import { stopSound } from '@/components/AudioButton';
 import { Loading } from '@/components/Loading';
 import { useActivity } from '@/hooks/studyTimer';
 import { useT, type TKey } from '@/i18n';
-import { allUnits, findUnit, pageUrl, sectionOf, unitPages, useBook, type Skill, type Track } from '@/lib/books';
+import { allUnits, findUnit, KIND_ICON, pageUrl, sectionOf, TRACK_KINDS, trackTitle, unitPages, useBook, type Skill, type Track } from '@/lib/books';
 import { clock } from '@/lib/format';
 import { useAuth } from '@/store/auth';
 import { useStudy, useUnitState } from '@/store/studyState';
 import { AudioPlayer } from './AudioPlayer';
+import { TestPanel } from './TestPanel';
+import { TestDraftPanel } from './TestDraftPanel';
 import { AnswerSheet, CardsPanel, MethodSteps, NotesPanel, ReadingTimer } from './UnitTools';
 import { WordsPanel } from './WordsPanel';
+import { PORTABLE } from '@/lib/portable';
 
-type Tab = 'words' | 'method' | 'audio' | 'answers' | 'cards' | 'notes' | 'timer';
+type Tab = 'words' | 'test' | 'check' | 'method' | 'audio' | 'answers' | 'cards' | 'notes' | 'timer';
 
 export function UnitPage() {
   const { bookId = '', unitId = '' } = useParams();
@@ -22,7 +25,8 @@ export function UnitPage() {
   const t = useT();
   const nav = useNavigate();
   const user = useAuth((s) => s.user);
-  const book = useBook(bookId);
+  const [ver, setVer] = useState(0); // the book saved here (a test confirmed): loaded again
+  const book = useBook(bookId, ver);
   const setState = useStudy((s) => s.set);
   const patchUnit = useStudy((s) => s.patchUnit);
   const addCard = useStudy((s) => s.addCard);
@@ -33,9 +37,10 @@ export function UnitPage() {
   const [zoom, setZoom] = useState(1);
   const [page, setPage] = useState<number>(0);
   const [trackId, setTrackId] = useState<string | null>(null);
+  const [autoStart, setAutoStart] = useState(false); // the track was switched by 「подряд」: play it at once
   const [viewer, setViewer] = useState<number | null>(null); // page open full screen
   const [sheet, setSheet] = useState(false); // phones: the tools panel is a bottom sheet
-  const tab = (params.get('tab') as Tab) || (unit?.words?.length ? 'words' : skill === 'listening' && unit?.tracks?.length ? 'audio' : 'method');
+  const tab = (params.get('tab') as Tab) || (unit?.words?.length ? 'words' : unit?.test?.length ? 'test' : skill === 'listening' && unit?.tracks?.length ? 'audio' : 'method');
   const pagesRef = useRef<HTMLDivElement>(null);
   usePinchZoom(pagesRef, zoom, setZoom);
 
@@ -73,6 +78,9 @@ export function UnitPage() {
   const idx = units.findIndex((u) => u.id === unit.id);
   const prev = units[idx - 1], next = units[idx + 1];
   const track = unit.tracks?.find((x) => x.id === trackId) ?? unit.tracks?.[0];
+  // «one after another» goes on only with tracks of the same kind: a text read aloud never runs on into a 聴解 task
+  const nextTrack = track && unit.tracks ? unit.tracks.slice(unit.tracks.indexOf(track) + 1).find((x) => x.kind === track.kind) : undefined;
+  const kindName = (k: string) => t(`kind.${k}` as TKey);
   const pages = unitPages(unit);
   const outside = (p: number) => p < unit.pages[0] || p > unit.pages[1];
   const openPage = (p: number) => {
@@ -84,7 +92,9 @@ export function UnitPage() {
   };
   const playTrack = (id: string) => { setTrackId(id); setSheet(true); setParams({ skill, tab: 'audio' }, { replace: true }); };
   const hasTimer = skill === 'reading' || b.category === 'exam';
-  const tabs: Tab[] = [...(unit.words?.length ? (['words'] as Tab[]) : []), 'method', ...(unit.tracks?.length ? (['audio'] as Tab[]) : []), 'answers', 'cards', 'notes', ...(hasTimer ? (['timer'] as Tab[]) : [])];
+  // «Проверить тест»: a test made from the answer pages waits for the owner (the admin) before anyone sees it
+  const canCheck = !!unit.testDraft && (!!b.mine || user?.role === 'admin');
+  const tabs: Tab[] = [...(unit.words?.length ? (['words'] as Tab[]) : []), ...(unit.test?.length ? (['test'] as Tab[]) : []), ...(canCheck ? (['check'] as Tab[]) : []), 'method', ...(unit.tracks?.length ? (['audio'] as Tab[]) : []), 'answers', 'cards', 'notes', ...(hasTimer ? (['timer'] as Tab[]) : [])];
   const openTab = (k: Tab) => {
     setSheet(!(k === tab && sheet));
     setParams({ skill, tab: k }, { replace: true });
@@ -107,7 +117,7 @@ export function UnitPage() {
             <h1 style={{ marginTop: 8 }}><span className="muted" style={{ fontWeight: 600 }}>{unit.label}</span> <span className="jp">{unit.title}</span></h1>
           </div>
           <div className="spacer" />
-          {user && (
+          {(user || PORTABLE) && (
             <div className="card stat" style={{ padding: '8px 14px' }}>
               <span>⏱ {t('unit.time')}</span>
               <b style={{ fontSize: 18 }}>{clock(timer.sessionSeconds)}</b>
@@ -137,7 +147,7 @@ export function UnitPage() {
                   <button className="btn sm ghost icon" title={t('zoom.full')} aria-label={t('zoom.full')} onClick={() => setViewer(p)}>🔍</button>
                   {(tracksByPage.get(p) ?? []).map((tr) => (
                     <button key={tr.id} className={`audio-btn ${track?.id === tr.id && tab === 'audio' ? 'playing' : ''}`} onClick={() => playTrack(tr.id)}>
-                      ▶ {tr.id} · {t(`kind.${tr.kind}` as TKey)}
+                      ▶ {tr.id} · {trackTitle(tr, kindName)}
                     </button>
                   ))}
                 </div>
@@ -160,19 +170,32 @@ export function UnitPage() {
               {/* audio and timer stay mounted on other tabs: the recording keeps playing, the timer keeps counting */}
               <div hidden={tab !== 'audio'}>{unit.tracks?.length && track ? (
                 <div className="stack" style={{ gap: 12 }}>
-                  <select className="select jp" value={track.id} onChange={(e) => setTrackId(e.target.value)}>
-                    {unit.tracks.map((tr) => (
-                      <option key={tr.id} value={tr.id}>{tr.id} · {t(`kind.${tr.kind}` as TKey)}{tr.page ? ` · p.${tr.page}` : ''}{tr.script ? ' · 📝' : ''}</option>
-                    ))}
+                  {/* tracks grouped by kind: texts, dialogues, 聴解 tasks, exercises… are never mixed in one list */}
+                  <select className="select jp" value={track.id} onChange={(e) => { setAutoStart(false); setTrackId(e.target.value); }}>
+                    {TRACK_KINDS.concat(unit.tracks.map((x) => x.kind).filter((k) => !TRACK_KINDS.includes(k)))
+                      .filter((k, i, all) => all.indexOf(k) === i && unit.tracks!.some((x) => x.kind === k)).map((k) => (
+                        <optgroup key={k} label={`${KIND_ICON[k] ?? '🔊'} ${kindName(k)}`}>
+                          {unit.tracks!.filter((x) => x.kind === k).map((tr) => (
+                            <option key={tr.id} value={tr.id}>{tr.id} · {tr.label || kindName(tr.kind)}{tr.synthetic ? ' · 🤖' : ''}{tr.page ? ` · p.${tr.page}` : ''}{tr.script ? ' · 📝' : ''}</option>
+                          ))}
+                        </optgroup>
+                      ))}
                   </select>
+                  <div className="chip" style={{ alignSelf: 'flex-start' }}>{trackTitle(track, kindName)}</div>
                   {track.page && <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => openPage(track.page!)}>📄 {t('unit.page', { n: track.page })}</button>}
-                  <AudioPlayer bookId={b.id} track={track} onOpenPage={openPage} onAddCard={() => addCard({
+                  <AudioPlayer key={track.id} bookId={b.id} track={track} onOpenPage={openPage} exam={b.category === 'exam'} autoStart={autoStart}
+                    onNext={nextTrack ? () => { setAutoStart(true); setTrackId(nextTrack.id); } : undefined} onAddCard={() => addCard({
                     id: `audio-${b.id}-${track.id}`, type: 'audio', front: `🎧 ${b.title} · ${track.id}`,
                     back: track.script ?? '', ref: { book: b.id, unit: unit.id, page: track.page ?? unit.pages[0], track: track.id, file: track.file, skill: 'listening' },
                   })} />
                 </div>
               ) : <p className="muted">{t('unit.noAudio')}</p>}</div>
               {tab === 'answers' && <AnswerSheet book={b} unit={unit} onOpenPage={openPage} />}
+              {/* a 聴解 question plays where it is: the player (audio tab) stays mounted and starts the track */}
+              {tab === 'test' && <TestPanel book={b} unit={unit} onOpenPage={(p) => { setSheet(false); openPage(p); }}
+                onPlay={(id) => { setTrackId(id); setAutoStart(true); }} />}
+              {tab === 'check' && canCheck && <TestDraftPanel book={b} unit={unit} onOpenPage={(p) => { setSheet(false); openPage(p); }}
+                onSaved={() => { setVer((v) => v + 1); setParams({ skill, tab: 'test' }, { replace: true }); }} />}
               {tab === 'cards' && <CardsPanel book={b} unit={unit} skill={skill} page={page} />}
               {tab === 'notes' && <NotesPanel book={b} unit={unit} />}
               {hasTimer && <div hidden={tab !== 'timer'}><ReadingTimer book={b} unit={unit} /></div>}

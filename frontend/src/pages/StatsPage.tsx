@@ -15,13 +15,14 @@ export function StatsPage() {
   return (
     <div className="stack" style={{ gap: 24 }}>
       <h1>{t('stats.title')}</h1>
-      {!user ? (
+      {!user && <GuestHint />}
+      {stats ? <TimeReport data={stats} /> : user ? <Loading /> : null}
+      {!user && (
         <>
-          <GuestHint />
           <h2>{t('stats.progress')}</h2>
           <LevelCards />
         </>
-      ) : stats ? <TimeReport data={stats} /> : <Loading />}
+      )}
     </div>
   );
 }

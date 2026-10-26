@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useT, type TKey } from '@/i18n';
-import { CATEGORIES, LEVELS, SKILLS, type Book, type BookGroup, type Skill, type Track, type Unit } from '@/lib/books';
+import { CATEGORIES, KIND_ICON, LEVELS, SKILLS, TRACK_KINDS, type Book, type BookGroup, type Skill, type TestBlock, type Track, type Unit } from '@/lib/books';
 import { clock } from '@/lib/format';
 import { ImageViewer } from '@/components/Zoom';
 
@@ -11,6 +11,7 @@ import { ImageViewer } from '@/components/Zoom';
 export function StructureEditor({ book, onChange, thumb }: { book: Book; onChange: (b: Book) => void; thumb: (page: number) => string | Promise<string> }) {
   const t = useT();
   const [preview, setPreview] = useState<{ page: number; url: string } | null>(null);
+  const [testOf, setTestOf] = useState<string | null>(null); // the lesson whose test is being edited
   const n = book.pageCount ?? 9999;
   const set = (patch: Partial<Book>) => onChange({ ...book, ...patch });
   const setGroups = (groups: BookGroup[]) => set({ groups });
@@ -102,11 +103,21 @@ export function StructureEditor({ book, onChange, thumb }: { book: Book; onChang
                 </span>
                 <span className="row" style={{ gap: 2, flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
                   <button className="btn sm ghost icon" title={t('imp.preview')} onClick={() => show(u.pages[0])}>👁</button>
+                  <button className={`btn sm ghost icon ${u.test?.length ? 'active' : ''}`} title={t('imp.test')} onClick={() => setTestOf(testOf === u.id ? null : u.id)}>📝</button>
                   <button className="btn sm ghost icon" title={t('imp.addAfter')} onClick={() => addUnit(gi, ui)}>＋</button>
                   <button className="btn sm ghost icon danger" title={t('admin.delete')} onClick={() => removeUnit(gi, ui)}>✕</button>
                 </span>
               </div>
-            ))}
+            )).flatMap((row, ui) => {
+              const u = g.units[ui];
+              return testOf !== u.id ? [row] : [row, (
+                <div key={`${u.id}-test`} className="stack" style={{ gap: 6, padding: '6px 0 10px' }}>
+                  <span className="small muted">{t('imp.testHint')}</span>
+                  <textarea className="input jp" rows={Math.max(3, (u.test?.length ?? 0) + 1)} defaultValue={testToText(u.test)}
+                    onBlur={(e) => editUnit(gi, ui, { test: textToTest(e.target.value, u.pages[0], u.test) })} />
+                </div>
+              )];
+            })}
           </div>
         </div>
       ))}
@@ -121,6 +132,11 @@ export function StructureEditor({ book, onChange, thumb }: { book: Book; onChang
                 <b className="small">{tr.id}</b>
                 <span className="small muted ellipsis" title={tr.tag}>{tr.tag}</span>
                 <span className="small muted">{clock(tr.duration)}{tr.page ? ` · p.${tr.page}` : ''}</span>
+                {/* what the recording is: a text read aloud, a 聴解 task, a dialogue… (the player groups by it) */}
+                <select className="select inline small" value={tr.kind} aria-label={t('imp.trackKind')}
+                  onChange={(e) => setGroups(book.groups.map((g) => ({ ...g, units: g.units.map((u) => ({ ...u, tracks: u.tracks?.map((x) => (x.id === tr.id ? { ...x, kind: e.target.value, label: undefined } : x)) })) })))}>
+                  {TRACK_KINDS.filter((k) => k !== 'tts').map((k) => <option key={k} value={k}>{KIND_ICON[k] ?? '🔊'} {t(`kind.${k}` as TKey)}</option>)}
+                </select>
                 <select className="select inline small" value={unit} onChange={(e) => setGroups(moveTracks(book.groups, [tr], e.target.value))}>
                   {units.map((u) => <option key={u.id} value={u.id}>{u.label} {u.title.slice(0, 24)}</option>)}
                 </select>
@@ -147,6 +163,34 @@ export function StructureEditor({ book, onChange, thumb }: { book: Book; onChang
       )}
     </div>
   );
+}
+
+/** The owner's test of a lesson as text, one 問題 per line: «問題2 9-14 (4): 3 2 3 4 1 4» (? = no answer). */
+export function testToText(test?: TestBlock[]): string {
+  return (test ?? []).map((b) => {
+    const a = b.items[0]?.n ?? 1, z = b.items[b.items.length - 1]?.n ?? a, opts = b.items[0]?.opts ?? 4;
+    return `${b.title} ${a}-${z} (${opts}): ${b.items.map((it) => it.a ?? '?').join(' ')}`;
+  }).join('\n');
+}
+export function textToTest(text: string, page: number, old?: TestBlock[]): TestBlock[] | undefined {
+  const blocks: TestBlock[] = [];
+  let next = 1;
+  for (const line of text.split('\n')) {
+    const m = /^\s*(.+?)(?:\s+(\d+)\s*[-–]\s*(\d+))?(?:\s*\((\d)\))?\s*[:：]\s*(.*)$/.exec(line);
+    if (!m) continue;
+    const answers = m[5].trim().split(/[\s,、]+/).filter(Boolean);
+    const opts = Number(m[4]) || 4;
+    const from = m[2] ? Number(m[2]) : next;
+    const count = m[3] ? Number(m[3]) - from + 1 : answers.length;
+    const before = old?.find((b) => b.title === m[1].trim()); // keep what the text does not hold: 聴解 recordings, the page
+    const items = Array.from({ length: Math.max(0, count) }, (_, i) => {
+      const a = Number(answers[i]);
+      const was = before?.items.find((it) => it.n === from + i);
+      return { ...was, n: from + i, opts, a: a >= 1 && a <= opts ? a : null };
+    });
+    if (items.length) { blocks.push({ ...before, title: m[1].trim(), page: before?.page ?? page, items }); next = from + items.length; }
+  }
+  return blocks.length ? blocks : undefined;
 }
 
 /** Move tracks into the unit `to` (null → a separate "Audio" lesson). */
