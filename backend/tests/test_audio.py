@@ -1,4 +1,7 @@
+import shutil
 import subprocess
+
+import pytest
 
 from tests.test_imports import BOOK, admin
 
@@ -26,6 +29,7 @@ def test_recordings_kept_and_deleted(client, make_user):
     assert client.get('/api/audio/fixes', headers=me).json() == []
 
 
+@pytest.mark.skipif(not shutil.which('ffmpeg'), reason='ffmpeg is not installed (it cuts the clips)')
 def test_flag_review_and_fix_for_everyone(client, make_user):
     owner, student = make_user('bookowner@example.com'), make_user('student9@example.com')
     bid = client.post('/api/imports', headers=owner, json={'title': 'draft'}).json()['id']
