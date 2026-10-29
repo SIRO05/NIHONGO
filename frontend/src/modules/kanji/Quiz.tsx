@@ -8,6 +8,9 @@ import type { Word } from '@/lib/types';
 import { useAuth } from '@/store/auth';
 import { useProgress } from '@/store/progress';
 import { useSettings } from '@/store/settings';
+import { useFixedWords } from '@/lib/wordFixes';
+import { recordQuiz } from '@/lib/practice';
+import { Icon } from '@/components/Icon';
 
 type Mode = 'meaning' | 'reverse' | 'reading' | 'listening';
 interface Question { word: Word; options: Word[] }
@@ -28,8 +31,10 @@ function buildQuestions(pool: Word[], distractors: Word[], n: number, mode: Mode
   });
 }
 
-export function Quiz({ words, distractors, scope }: { words: Word[]; distractors: Word[]; scope: string }) {
+export function Quiz({ words: raw, distractors: rawD, scope }: { words: Word[]; distractors: Word[]; scope: string }) {
   const t = useT();
+  const words = useFixedWords(raw);
+  const distractors = useFixedWords(rawD);
   const transLang = useSettings((s) => s.transLang);
   const user = useAuth((s) => s.user);
   const recordAnswer = useProgress((s) => s.recordAnswer);
@@ -57,7 +62,9 @@ export function Quiz({ words, distractors, scope }: { words: Word[]; distractors
 
   const finished = qs && i >= qs.length;
   useEffect(() => {
-    if (!finished || !user || !qs) return;
+    if (!finished || !qs) return;
+    recordQuiz(mode, qs.length, answers.filter((a) => a.ok).length); // the progress page (a guest's too)
+    if (!user) return;
     api('/quiz/results', {
       body: { scope, mode, total: qs.length, correct: answers.filter((a) => a.ok).length, duration_sec: Math.round((Date.now() - started.current) / 1000) },
     }).catch(() => {});
@@ -88,7 +95,7 @@ export function Quiz({ words, distractors, scope }: { words: Word[]; distractors
     const wrong = answers.filter((a) => !a.ok);
     return (
       <div className="card stack" style={{ maxWidth: 640, margin: '0 auto', textAlign: 'center' }}>
-        <div style={{ fontSize: 48 }}>{ok === answers.length ? '🏆' : ok / answers.length >= 0.7 ? '👏' : '💪'}</div>
+        <div style={{ fontSize: 48 }}>{ok === answers.length ? <Icon n="trophy" /> : ok / answers.length >= 0.7 ? <Icon n="party" /> : <Icon n="zap" />}</div>
         <h2>{t('quiz.result', { c: ok, t: answers.length })}</h2>
         {wrong.length > 0 && (
           <div style={{ textAlign: 'left' }}>
@@ -132,7 +139,7 @@ export function Quiz({ words, distractors, scope }: { words: Word[]; distractors
           {mode === 'listening' ? (
             <div className="stack" style={{ alignItems: 'center' }}>
               <p className="muted">{t('quiz.listen')}</p>
-              <AudioButton sound={wordSound(q!.word)} label="▶" />
+              <AudioButton sound={wordSound(q!.word)} label={<Icon n="play" />} />
             </div>
           ) : mode === 'reverse' ? (
             <div style={{ fontSize: 26, fontWeight: 650 }}>{q!.word.tr[transLang]}</div>

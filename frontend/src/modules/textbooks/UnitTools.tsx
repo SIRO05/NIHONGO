@@ -5,6 +5,7 @@ import { clock, formatDuration } from '@/lib/format';
 import { AudioButton, textSound } from '@/components/AudioButton';
 import { useSettings } from '@/store/settings';
 import { useStudy, useUnitState, type Card, type CardType, type TimerRun } from '@/store/studyState';
+import { Icon, IconText } from '@/components/Icon';
 
 /** What the book's authors recommend (found in the preface by the importer, or summarised by AI). */
 function BookGuideBox({ book, onOpenPage }: { book: Book; onOpenPage?: (p: number) => void }) {
@@ -14,11 +15,11 @@ function BookGuideBox({ book, onOpenPage }: { book: Book; onOpenPage?: (p: numbe
   if (!g || (!items.length && !g.summary && !g.pages)) return null;
   return (
     <details className="guide-box" open>
-      <summary><b>📖 {t('guide.title')}</b></summary>
+      <summary><b><Icon n="book" /> {t('guide.title')}</b></summary>
       {g.summary && <p className="small" style={{ margin: '6px 0' }}>{g.summary}</p>}
       {items.length > 0 && <ul className="small jp" style={{ margin: '6px 0', paddingLeft: 18 }}>{items.map((x, i) => <li key={i}>{x}</li>)}</ul>}
-      {g.schedule && <p className="small muted" style={{ margin: '4px 0' }}>🗓 {t('guide.schedule')}: {g.schedule}</p>}
-      {g.pages && onOpenPage && <button className="btn sm ghost" onClick={() => onOpenPage(g.pages![0])}>📄 {t('guide.pages', { a: g.pages[0], b: g.pages[1] })}</button>}
+      {g.schedule && <p className="small muted" style={{ margin: '4px 0' }}><Icon n="calendar" /> {t('guide.schedule')}: {g.schedule}</p>}
+      {g.pages && onOpenPage && <button className="btn sm ghost" onClick={() => onOpenPage(g.pages![0])}><Icon n="file" /> {t('guide.pages', { a: g.pages[0], b: g.pages[1] })}</button>}
     </details>
   );
 }
@@ -91,7 +92,7 @@ function KeyedAnswerSheet({ book, unit, onOpenPage }: { book: Book; unit: Unit; 
                     className={`opt ${row?.mine === o ? 'picked' : ''} ${checked && o === k.a ? 'correct' : ''}`}>{o}</button>
                 ))}
               </div>
-              {checked && <span className="small">{row?.ok ? '✓' : `✗ → ${k.a}`}</span>}
+              {checked && <span className="small">{row?.ok ? <Icon n="check" /> : <><Icon n="close" /> → {k.a}</>}</span>}
             </div>
           );
         })}
@@ -141,7 +142,7 @@ function SelfCheckSheet({ book, unit, onOpenPage }: { book: Book; unit: Unit; on
 
   return (
     <div className="stack" style={{ gap: 10 }}>
-      <p className="small muted" style={{ margin: 0 }}>{t('answers.hint')}</p>
+      <p className="small muted" style={{ margin: 0 }}><IconText text={t('answers.hint')} /></p>
       <div className="row">
         <label className="row small">{t('answers.count')}
           <input className="input" type="number" min={1} max={60} value={count} style={{ width: 72 }}
@@ -158,8 +159,8 @@ function SelfCheckSheet({ book, unit, onOpenPage }: { book: Book; unit: Unit; on
               <span className="muted small">{n}</span>
               <input className="input jp" value={row.mine} placeholder={t('answers.mine')}
                 onChange={(e) => setRow(n, e.target.value, row.ok)} />
-              <button className={`btn sm icon ${row.ok === true ? 'good' : ''}`} onClick={() => setRow(n, row.mine, row.ok === true ? undefined : true)}>✓</button>
-              <button className={`btn sm icon ${row.ok === false ? 'danger warn' : ''}`} onClick={() => setRow(n, row.mine, row.ok === false ? undefined : false)}>✗</button>
+              <button className={`btn sm icon ${row.ok === true ? 'good' : ''}`} onClick={() => setRow(n, row.mine, row.ok === true ? undefined : true)}><Icon n="check" /></button>
+              <button className={`btn sm icon ${row.ok === false ? 'danger warn' : ''}`} onClick={() => setRow(n, row.mine, row.ok === false ? undefined : false)}><Icon n="close" /></button>
             </div>
           );
         })}
@@ -206,7 +207,7 @@ export function CardsPanel({ book, unit, skill, page }: { book: Book; unit: Unit
               <span key={p} className="row" style={{ gap: 2, flexWrap: 'nowrap' }}>
               <button className={`chip ${hasPoint(p) ? 'good' : 'gray'} jp`} style={{ border: 0, cursor: hasPoint(p) ? 'default' : 'pointer', fontSize: 14 }}
                 onClick={() => !hasPoint(p) && addPoint(p)} title={t('cards.save')}>
-                {hasPoint(p) ? '✓ ' : '＋ '}{p}
+                {hasPoint(p) ? <><Icon n="check" /> </> : '＋ '}{p}
               </button>
               {textSound(p) && <AudioButton sound={textSound(p)!} label="" />}
               </span>
@@ -231,7 +232,7 @@ export function CardsPanel({ book, unit, skill, page }: { book: Book; unit: Unit
         <textarea className="input" required rows={2} placeholder={t('cards.back')} value={back} onChange={(e) => setBack(e.target.value)} />
         <input className="input jp" placeholder={t('cards.example')} value={example} onChange={(e) => setExample(e.target.value)} />
         <button className="btn primary sm">{t('cards.save')}</button>
-        <p className="small muted" style={{ margin: 0 }}>💡 {t('cards.tip')}</p>
+        <p className="small muted" style={{ margin: 0 }}><Icon n="idea" /> {t('cards.tip')}</p>
       </form>
       <h4 style={{ margin: '6px 0 0' }}>{t('cards.inUnit')} · {cards.length}</h4>
       {cards.length === 0 ? <p className="small muted" style={{ margin: 0 }}>{t('cards.none')}</p> : (
@@ -239,9 +240,9 @@ export function CardsPanel({ book, unit, skill, page }: { book: Book; unit: Unit
           {cards.sort((a, b) => b.created - a.created).map((c) => (
             <div key={c.id} className="mini-card">
               <span className="chip gray">{t(`cards.type.${c.type}`)}</span>
-              <b className="jp">{c.front} {c.type !== 'audio' && textSound(c.front, c.reading) && <AudioButton sound={textSound(c.front, c.reading)!} label="" />}</b>
+              <b className="jp"><IconText text={c.front} /> {c.type !== 'audio' && textSound(c.front, c.reading) && <AudioButton sound={textSound(c.front, c.reading)!} label="" />}</b>
               <span className="small muted">{c.back}</span>
-              <button className="btn sm ghost danger" title={t('review.delete')} onClick={() => remove(`c:${c.id}`)}>✕</button>
+              <button className="btn sm ghost danger" title={t('review.delete')} onClick={() => remove(`c:${c.id}`)}><Icon n="close" /></button>
             </div>
           ))}
         </div>
@@ -369,7 +370,7 @@ export function ReadingTimer({ book, unit }: { book: Book; unit: Unit }) {
 
   return (
     <div className="stack" style={{ gap: 10, alignItems: 'center' }}>
-      {over && <div className="timer-alert" role="alert">{t('timer.goalReached')} <b>{t('timer.overBy', { t: fmt(sec - goalSec) })}</b></div>}
+      {over && <div className="timer-alert" role="alert"><IconText text={t('timer.goalReached')} /> <b>{t('timer.overBy', { t: fmt(sec - goalSec) })}</b></div>}
       <div className={`timer-face ${over ? 'over' : ''}`}>{over ? `+${fmt(sec - goalSec)}` : clock(sec)}</div>
       <div className="small muted">
         {over ? t('timer.spent', { spent: fmt(sec), goal: fmt(goalSec), p: pct }) : t('timer.left', { t: fmt(goalSec - sec) })}
@@ -379,8 +380,8 @@ export function ReadingTimer({ book, unit }: { book: Book; unit: Unit }) {
         {over && <span className="over-fill" style={{ width: `${Math.min(100, ((sec - goalSec) / goalSec) * 100)}%` }} />}
       </div>
       <div className="row" style={{ justifyContent: 'center' }}>
-        <button className="btn primary" onClick={running ? pause : start}>{running ? t('timer.pause') : t('timer.start')}</button>
-        <button className="btn good" disabled={!sec} onClick={finish}>{t('timer.finish')}</button>
+        <button className="btn primary" onClick={running ? pause : start}><IconText text={running ? t('timer.pause') : t('timer.start')} /></button>
+        <button className="btn good" disabled={!sec} onClick={finish}><IconText text={t('timer.finish')} /></button>
         <button className="btn" disabled={!sec} onClick={reset}>{t('timer.reset')}</button>
       </div>
       <div className="row small" style={{ justifyContent: 'center' }}>
@@ -388,7 +389,7 @@ export function ReadingTimer({ book, unit }: { book: Book; unit: Unit }) {
           <input className="input" type="number" min={1} max={180} value={goal} style={{ width: 70 }} disabled={running}
             onChange={(e) => { const g = Math.max(1, Math.min(180, Number(e.target.value) || 1)); setGoal(g); rang.current.goal = sec >= g * 60; }} />
         </label>
-        <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={timerSound} onChange={(e) => set({ timerSound: e.target.checked })} /> 🔔 {t('timer.sound')}</label>
+        <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={timerSound} onChange={(e) => set({ timerSound: e.target.checked })} /> <Icon n="bell" /> {t('timer.sound')}</label>
         <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={timerRepeat} onChange={(e) => set({ timerRepeat: e.target.checked })} /> {t('timer.repeat')}</label>
       </div>
       {result && (

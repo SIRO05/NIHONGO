@@ -63,7 +63,8 @@ export const idPrefix = (lv: Pick<Level, 'id' | 'idPrefix'>) => lv.idPrefix ?? `
 /** The device voice always gets kana: the word's reading, and the example's reading made by tools/build_vocab.py. */
 const soundFix = (w: Word, part: 'word' | 'example'): SoundFix => ({
   key: `${w.fix?.key ?? `dict:${w.id}`}:${part}`, label: part === 'word' ? w.word : w.ex.ja,
-  reading: part === 'word' ? w.reading : w.ex.kana, book: w.fix?.book, own: w.fix?.own, clip: w.fix?.[part],
+  reading: part === 'word' ? w.reading : w.ex.kana, book: w.fix?.book, lib: w.fix?.lib, own: w.fix?.own, clip: w.fix?.[part],
+  credit: part === 'example' && w.credit ? w.credit : (part === 'word' ? w.audio.word : w.audio.example).includes('tts/') ? 'tts' : undefined,
 });
 const own = (w: Word) => w.id.startsWith('own-'); // own cards: the user's own voice, nothing to report
 export const wordSound = (w: Word): Sound => ({ path: w.audio.word, text: w.reading, exact: true, fix: own(w) ? undefined : soundFix(w, 'word') });

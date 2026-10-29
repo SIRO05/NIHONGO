@@ -1,4 +1,5 @@
-"""Audio for every word and example of the free vocabulary — Open JTalk speech synthesis, offline, no recordings needed.
+"""Audio for every word and example of the free vocabulary — speech synthesis, offline, no recordings needed:
+VOICEVOX (natural voice, tools/voicevox.py) when it is installed in .work/voicevox, otherwise Open JTalk.
 
     .work/tts-venv/bin/python -I tools/build_tts.py            # after tools/build_vocab.py (it calls this by itself)
     .work/tts-venv/bin/python -I tools/build_tts.py --sample 10   # only the first 10 words of each level (try the voice)
@@ -12,7 +13,10 @@ reading is spoken. Examples work the same way with the kana reading made by buil
 reading is spoken from kanji and marked approximate (≈ on the site). Words whose kana itself is read differently are
 reported and keep the device voice.
 
-Voice "Mei" (Nagoya Institute of Technology, CC BY 3.0), Open JTalk / pyopenjtalk (BSD / MIT), NAIST-jdic (BSD).
+VOICEVOX: the voice tools/voicevox.py WORD (credit «VOICEVOX:<name>», written to CREDITS.txt). VOICEVOX reads a word
+by its own dictionary: its reading of the written form is compared with its reading of the dictionary kana, the same rule.
+Open JTalk: voice "Mei" (Nagoya Institute of Technology, CC BY 3.0), pyopenjtalk (BSD / MIT), NAIST-jdic (BSD).
+    --engine openjtalk    keep Open JTalk even when VOICEVOX is installed
 Files are cached by text in .work/tts-cache, so running it again only makes what changed.
 """
 import argparse
@@ -29,10 +33,14 @@ from pathlib import Path
 import numpy as np
 import pyopenjtalk
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import voicevox as vv  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'frontend' / 'public' / 'content'
 CACHE = ROOT / '.work' / 'tts-cache'
 VOICE = 'mei_normal-v1'  # part of the cache key: change it when the voice or settings change
+VV = None  # the VOICEVOX voice when it is used (set by use_voicevox)
 PUNCT = re.compile(r'[\s、。，．,.！？!?「」『』（）()…・〜～：:;；"\'“”]')
 
 
@@ -52,8 +60,59 @@ def same(text: str, kana: str) -> bool:
     return PUNCT.sub('', kata(reading_of(text))) == PUNCT.sub('', want)
 
 
+def use_voicevox(voice=vv.WORD) -> bool:
+    """Speak with VOICEVOX from now on (starts the engine); False when it is not installed."""
+    global VV, VOICE
+    if not vv.start():
+        return False
+    VV, VOICE = voice, f'vv-{voice[0]}-{voice[1]}-v1'
+    vv.style_id(voice)
+    return True
+
+
+def sound(kana: str) -> str:
+    """Katakana as it sounds, the same way for both sides: long vowels written out (トー → トオ), エイ → エエ, オウ → オオ."""
+    out = ''
+    for c in PUNCT.sub('', kana).replace('’', ''):
+        v = VOWEL.get(out[-1:])
+        out += v if c == 'ー' and v else 'エ' if c == 'イ' and v == 'エ' else 'オ' if c == 'ウ' and v == 'オ' else c
+    return out
+
+
+def pron(text: str) -> str:
+    """How Open JTalk pronounces `text` (particles は/へ/を as ワ/エ/オ), see sound()."""
+    return sound(''.join(n['pron'] for n in pyopenjtalk.run_frontend(text)))
+
+
+VOWEL = {c: v for v, row in (('ア', 'アカガサザタダナハバパマヤャラワァ'), ('イ', 'イキギシジチヂニヒビピミリィ'),
+                             ('ウ', 'ウクグスズツヅヌフブプムユュルゥヴ'), ('エ', 'エケゲセゼテデネヘベペメレェ'),
+                             ('オ', 'オコゴソゾトドノホボポモヨョロヲォ')) for c in row}
+
+
+def key(kana: str) -> str:
+    """Compare readings without the particles は/へ/を: kana written as in the book has ハ/ヘ/ヲ where one says ワ/エ/オ."""
+    return kana.translate(PARTICLE)
+
+
+PARTICLE = str.maketrans('ワエヲ', 'ハヘオ')
+
+
+def vv_reads(text: str) -> tuple[str, dict]:
+    q = vv.query(text, VV)
+    return sound(vv.reading(q)), q
+
+
 def choose(written: str, kana: str) -> tuple[str | None, bool]:
     """(text to speak, exact). Written form when its reading is right, else the kana; None when even kana fails."""
+    if VV:
+        if not kana:
+            return written, False
+        want = key(pron(kana))
+        if key(vv_reads(written)[0]) == want:
+            return written, True
+        if key(vv_reads(kana)[0]) == want and not re.search(r'[はへを]', kana[1:]):  # kana with particles: misread
+            return kana, True
+        return None, False
     if kana and same(written, kana):
         return written, True
     if kana and same(kana, kana):
@@ -63,6 +122,8 @@ def choose(written: str, kana: str) -> tuple[str | None, bool]:
 
 def synth(text: str, speed: float):
     """Text → 16-bit PCM; a short silence at both ends so phones do not cut the start."""
+    if VV:
+        return vv.synth(text, VV, speed=speed)
     x, sr = pyopenjtalk.tts(text, speed=speed)
     pad = np.zeros(int(sr * 0.12))
     return np.clip(np.concatenate([pad, x, pad]), -32768, 32767).astype(np.int16).tobytes(), sr
@@ -80,7 +141,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--sample', type=int, default=0, help='only the first N words of each level')
     ap.add_argument('--jobs', type=int, default=6)
+    ap.add_argument('--engine', choices=('auto', 'voicevox', 'openjtalk'), default='auto',
+                    help='auto = VOICEVOX when installed (tools/voicevox.py), else Open JTalk')
     args = ap.parse_args()
+    if args.engine != 'openjtalk' and not use_voicevox() and args.engine == 'voicevox':
+        sys.exit('VOICEVOX is not installed: see the setup at the top of tools/voicevox.py')
+    print(f'voice: {"VOICEVOX " + "/".join(VV) if VV else "Open JTalk (Mei)"}', flush=True)
     if not shutil.which('ffmpeg'):
         sys.exit('ffmpeg is needed (sudo apt install ffmpeg / pkg install ffmpeg)')
     t0 = time.time()
@@ -107,7 +173,7 @@ def main():
                 c['w'] += 1
             elif not say:
                 w['audio']['word'] = ''  # the device voice reads the kana
-                problems.append(f'{w["id"]}\t{w["word"]}\t{w["reading"]}\tOpen JTalk reads the kana as {reading_of(w["reading"])}')
+                problems.append(f'{w["id"]}\t{w["word"]}\t{w["reading"]}\tthe synthesiser does not read the kana as written')
             if w['ex']['ja'] and not w['audio'].get('example', '').startswith('audio/tatoeba'):
                 c['ex'] += 1
                 say, exact = choose(w['ex']['ja'], w['ex'].get('kana', ''))
@@ -127,8 +193,8 @@ def main():
     print(f'{len(jobs)} clips, {len(todo)} new', flush=True)
     done = 0
 
-    # Open JTalk is not safe to run in parallel (it crashes in threads and in worker processes): synthesis runs here,
-    # one clip after another; only the mp3 encoding (ffmpeg) runs in parallel
+    # Open JTalk is not safe to run in parallel (it crashes in threads and in worker processes) and VOICEVOX uses all
+    # cores for one clip: synthesis runs here, one clip after another; only the mp3 encoding (ffmpeg) runs in parallel
     with ThreadPoolExecutor(args.jobs) as ex:
         pending = []
         for n, text, speed in todo:
@@ -152,8 +218,10 @@ def main():
             except OSError:
                 shutil.copy2(CACHE / name, dst)
     (adir / 'CREDITS.txt').write_text(
-        'Speech synthesis: Open JTalk (Modified BSD) via pyopenjtalk-plus (MIT), dictionary NAIST-jdic (BSD),\n'
-        'HTS voice "Mei" (c) Nagoya Institute of Technology, CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/\n',
+        (f'Speech synthesis: {vv.credit(VV)} — VOICEVOX engine (LGPL-3.0), https://voicevox.hiroshiba.jp/\n'
+         f'Terms of the voice: https://voicevox.hiroshiba.jp/term/\n' if VV else
+         'Speech synthesis: Open JTalk (Modified BSD) via pyopenjtalk-plus (MIT), dictionary NAIST-jdic (BSD),\n'
+         'HTS voice "Mei" (c) Nagoya Institute of Technology, CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/\n'),
         encoding='utf-8')
     for path, raw, _ in data.values():
         tmp = path.with_suffix('.tmp')

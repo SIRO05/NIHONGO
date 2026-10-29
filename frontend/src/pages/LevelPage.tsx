@@ -1,16 +1,16 @@
+import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Loading } from '@/components/Loading';
 import { ProgressBar } from '@/components/ProgressBar';
 import { useActivity } from '@/hooks/studyTimer';
 import { useMyStats } from '@/hooks/useMyStats';
 import { useLocal, useMeaningLocal, useT } from '@/i18n';
-import { idPrefix, useLevels } from '@/lib/content';
+import { useLevels, useWords } from '@/lib/content';
 import { formatDuration } from '@/lib/format';
-import type { Level, LevelId } from '@/lib/types';
+import type { LevelId } from '@/lib/types';
 import { sectionStats, useProgress } from '@/store/progress';
+import { Icon } from '@/components/Icon';
 
-const ids = (lv: Level, [a, b]: [number, number]) =>
-  Array.from({ length: b - a + 1 }, (_, i) => `${idPrefix(lv)}${String(a + i).padStart(4, '0')}`);
 
 export function LevelPage() {
   const { id } = useParams<{ id: LevelId }>();
@@ -19,6 +19,18 @@ export function LevelPage() {
   const M = useMeaningLocal();
   const levels = useLevels();
   const items = useProgress((s) => s.items);
+  const words = useWords(id ?? 'N5');
+  // the words of each section by their real ids (JMdict numbers, «N5-w1311110»), not by position: marks made in the
+  // dictionary and in word books (shared ids) count in the section, the same numbers as on the section page
+  const bySection = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const w of words.data ?? []) {
+      const list = m.get(w.sectionKey) ?? [];
+      list.push(w.id);
+      m.set(w.sectionKey, list);
+    }
+    return m;
+  }, [words.data]);
   const stats = useMyStats();
   useActivity('other', id ?? '');
   const level = levels.data?.find((l) => l.id === id);
@@ -45,7 +57,8 @@ export function LevelPage() {
           </div>
           <div className="grid cols-4">
             {ch.sections.map((s) => {
-              const p = sectionStats(items, ids(level, s.range));
+              const p = sectionStats(items, bySection.get(s.key) ?? []);
+              if (!words.data) p.total = s.range[1] - s.range[0] + 1; // still loading: the size, no marks yet
               const sec = stats?.time.by_scope[s.key]?.total;
               return (
                 <Link key={s.key} to={`/section/${s.key}`} className="card sec-card">
@@ -57,7 +70,7 @@ export function LevelPage() {
                   <div className="row small muted">
                     <span>{t('level.progress', { known: p.known, total: p.total })}</span>
                     <div className="spacer" />
-                    {sec ? <span>⏱ {formatDuration(sec, units)}</span> : null}
+                    {sec ? <span><Icon n="timer" /> {formatDuration(sec, units)}</span> : null}
                   </div>
                 </Link>
               );

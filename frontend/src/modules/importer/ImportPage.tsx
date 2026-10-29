@@ -17,6 +17,7 @@ import { AfterImport } from './CardMaker';
 import { OldMarks } from './OldMarks';
 import { blobToBase64, openPdf, outline, pageText, renderPage, type PdfDoc } from './pdf';
 import { StructureEditor } from './StructureEditor';
+import { Icon, IconText } from '@/components/Icon';
 
 type Step = 'pick' | 'work' | 'review' | 'save' | 'done';
 interface Pdfs { docs: { doc: PdfDoc; from: number; count: number }[]; total: number }
@@ -209,13 +210,13 @@ export function ImportPage() {
   return (
     <div className="stack" style={{ gap: 18 }}>
       <div className="crumbs"><Link to="/library">{t('nav.library')}</Link> / <span>{t('imp.title')}</span></div>
-      <h1>📥 {t('imp.title')}</h1>
+      <h1><Icon n="download" /> {t('imp.title')}</h1>
       <ol className="wizard-steps">
         {(['pick', 'work', 'review', 'save'] as Step[]).map((s, i) => (
           <li key={s} className={step === s || (step === 'done' && s === 'save') ? 'active' : ''}><span>{i + 1}</span>{t(`imp.step.${s}` as TKey)}</li>
         ))}
       </ol>
-      {statusErr && <div className="notice"><span style={{ fontSize: 22 }}>🔒</span><span>{statusErr}</span></div>}
+      {statusErr && <div className="notice"><span style={{ fontSize: 22 }}><Icon n="lock" /></span><span>{statusErr}</span></div>}
       {error && <div className="error-text" role="alert">{error}</div>}
 
       {step === 'pick' && !statusErr && (
@@ -223,17 +224,17 @@ export function ImportPage() {
           <div className="notice"><span style={{ fontSize: 22 }}>⚖️</span><span className="small">{t('imp.legal')}</span></div>
           <label className="dropzone" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void addFiles(e.dataTransfer.files); }}>
             <input type="file" multiple accept=".pdf,.zip,.tsv,audio/*,.mp3,.m4a,.wav,.ogg" onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
-            <span style={{ fontSize: 34 }}>📄🎧</span>
+            <span style={{ fontSize: 34 }}><Icon n="file" /><Icon n="headphones" /></span>
             <b>{t('imp.drop')}</b>
             <span className="small muted">{t('imp.dropHint')}</span>
           </label>
           <label className="btn sm" style={{ alignSelf: 'flex-start' }}>
-            📁 {t('imp.pickFolder')}
+            <Icon n="folder" /> {t('imp.pickFolder')}
             <input type="file" hidden multiple {...{ webkitdirectory: '' }} onChange={(e) => { void addFiles(e.target.files); e.target.value = ''; }} />
           </label>
           {status?.inbox && (
             <div className="card stack" style={{ gap: 8 }}>
-              <h3 style={{ margin: 0 }}>📂 {t('imp.inbox')}</h3>
+              <h3 style={{ margin: 0 }}><Icon n="folderOpen" /> {t('imp.inbox')}</h3>
               <p className="small muted" style={{ margin: 0 }}>{t('imp.inboxHint', { path: status.inboxPath })}</p>
               {inbox.length === 0 ? <span className="small muted">{t('imp.inboxEmpty')}</span> : (
                 <div className="stack" style={{ gap: 4 }}>
@@ -246,7 +247,7 @@ export function ImportPage() {
                           try { await addFiles(await Promise.all(list.map((f) => inboxFile(f.name)))); } catch (e) { setError((e as Error).message); }
                           setAdding(false);
                         }}>
-                        📁 ＋ {t('imp.inboxFolder', { name: dir, n: list.length })}
+                        <Icon n="folder" /> ＋ {t('imp.inboxFolder', { name: dir, n: list.length })}
                       </button>
                     );
                   })}
@@ -263,19 +264,19 @@ export function ImportPage() {
           {files.length > 0 && (
             <div className="card stack" style={{ gap: 6 }}>
               <div className="row"><b>{t('imp.selected')}</b><div className="spacer" /><button className="btn sm ghost" onClick={() => setFiles([])}>{t('imp.clear')}</button></div>
-              {pdfList.map((f) => <div key={f.name} className="small">📄 {f.name} <span className="muted">· {(f.size / 2 ** 20).toFixed(1)} MB</span></div>)}
-              {audioList.length > 0 && <div className="small">🎧 {t('imp.audioFiles', { n: audioList.length })}: <span className="muted">{audioList.slice(0, 6).map((f) => f.name).join(', ')}{audioList.length > 6 ? '…' : ''}</span></div>}
-              {wordFile && <div className="small">📝 {t('imp.wordsFile')}: <span className="muted">{wordFile.name}</span></div>}
+              {pdfList.map((f) => <div key={f.name} className="small"><Icon n="file" /> {f.name} <span className="muted">· {(f.size / 2 ** 20).toFixed(1)} MB</span></div>)}
+              {audioList.length > 0 && <div className="small"><Icon n="headphones" /> {t('imp.audioFiles', { n: audioList.length })}: <span className="muted">{audioList.slice(0, 6).map((f) => f.name).join(', ')}{audioList.length > 6 ? '…' : ''}</span></div>}
+              {wordFile && <div className="small"><Icon n="file" /> {t('imp.wordsFile')}: <span className="muted">{wordFile.name}</span></div>}
               {pdfList.length === 0 && <div className="error-text">{t('imp.needPdf')}</div>}
               {pdfList.length > 1 && <div className="small muted">{t('imp.manyPdf')}</div>}
             </div>
           )}
           {status?.ai ? (
-            <label className="row small"><input type="checkbox" checked={useAI} onChange={(e) => setUseAI(e.target.checked)} /> ✨ {t('imp.useAI')}</label>
-          ) : status && <p className="small muted" style={{ margin: 0 }}>💡 {t('imp.noAI')}</p>}
+            <label className="row small"><input type="checkbox" checked={useAI} onChange={(e) => setUseAI(e.target.checked)} /> <Icon n="sparkles" /> {t('imp.useAI')}</label>
+          ) : status && <p className="small muted" style={{ margin: 0 }}><Icon n="idea" /> {t('imp.noAI')}</p>}
           <label className="row small"><input type="checkbox" checked={owned} onChange={(e) => setOwned(e.target.checked)} /> {t('imp.own')}</label>
           {status && <p className="small muted" style={{ margin: 0 }}>{t('imp.quota', { used: status.usedMb, max: status.quotaMb })}</p>}
-          <button className="btn primary" style={{ alignSelf: 'flex-start' }} disabled={!owned || pdfList.length === 0} onClick={run}>🔎 {t('imp.analyze')}</button>
+          <button className="btn primary" style={{ alignSelf: 'flex-start' }} disabled={!owned || pdfList.length === 0} onClick={run}><Icon n="search" /> {t('imp.analyze')}</button>
         </>
       )}
 
@@ -292,33 +293,33 @@ export function ImportPage() {
       {step === 'review' && book && report && (
         <>
           <div className="card stack" style={{ gap: 6 }}>
-            <b>✅ {t('imp.found', { n: report.units, method: t(`imp.method.${report.method}` as TKey) })}</b>
-            {report.tracks > 0 && <span className="small">🎧 {t('imp.tracksFound', { a: report.tracksPlaced, n: report.tracks })}</span>}
-            {report.answerPages && <span className="small">🔑 {t('answers.openKey', { a: report.answerPages[0], b: report.answerPages[1] })}</span>}
-            {book.guide?.pages && <span className="small">📖 {t('imp.guideFound', { a: book.guide.pages[0], b: book.guide.pages[1] })}</span>}
-            {report.scanned && <span className="small" style={{ color: 'var(--warn)' }}>⚠ {t('imp.scannedHint')}</span>}
-            {!!report.words && <span className="small">📝 {t('imp.wordsPlaced', { n: report.words })}</span>}
-            {report.aiNotes && <span className="small muted">✨ {report.aiNotes}</span>}
+            <b><Icon n="done" /> {t('imp.found', { n: report.units, method: t(`imp.method.${report.method}` as TKey) })}</b>
+            {report.tracks > 0 && <span className="small"><Icon n="headphones" /> {t('imp.tracksFound', { a: report.tracksPlaced, n: report.tracks })}</span>}
+            {report.answerPages && <span className="small"><Icon n="key" /> {t('answers.openKey', { a: report.answerPages[0], b: report.answerPages[1] })}</span>}
+            {book.guide?.pages && <span className="small"><Icon n="book" /> {t('imp.guideFound', { a: book.guide.pages[0], b: book.guide.pages[1] })}</span>}
+            {report.scanned && <span className="small" style={{ color: 'var(--warn)' }}><Icon n="alert" /> <IconText text={t('imp.scannedHint')} /></span>}
+            {!!report.words && <span className="small"><Icon n="file" /> {t('imp.wordsPlaced', { n: report.words })}</span>}
+            {report.aiNotes && <span className="small muted"><Icon n="sparkles" /> {report.aiNotes}</span>}
             {!!report.aiWarnings?.length && (
-              <div className="small" style={{ color: 'var(--warn)' }}>⚠ {t('imp.aiWarnings')}
+              <div className="small" style={{ color: 'var(--warn)' }}><Icon n="alert" /> {t('imp.aiWarnings')}
                 <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{report.aiWarnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
               </div>
             )}
             <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>{log.map((l, i) => <li key={i}>{l}</li>)}</ul>
-            <p className="small" style={{ margin: 0 }}>{t('imp.checkHint')}</p>
+            <p className="small" style={{ margin: 0 }}><IconText text={t('imp.checkHint')} /></p>
           </div>
           <StructureEditor book={book} onChange={setBook} thumb={thumb} />
           <div className="row sticky-actions">
             <button className="btn" onClick={() => setStep('pick')}>← {t('imp.back')}</button>
             <div className="spacer" />
-            <button className="btn primary" onClick={save}>💾 {t('imp.save')}</button>
+            <button className="btn primary" onClick={save}><Icon n="save" /> {t('imp.save')}</button>
           </div>
         </>
       )}
 
       {step === 'done' && (
         <div className="card stack" style={{ gap: 12, alignItems: 'flex-start' }}>
-          <h2>🎉 {t('imp.done')}</h2>
+          <h2><Icon n="party" /> {t('imp.done')}</h2>
           <p className="muted" style={{ margin: 0 }}>{t('imp.doneHint')}</p>
           {book && <OldMarks bookId={savedId} book={book} />}
           {book && report && <AfterImport bookId={savedId} book={book} scanned={report.scanned && report.method !== 'words'} />}
@@ -346,14 +347,14 @@ export function EditImportPage() {
   return (
     <div className="stack" style={{ gap: 18 }}>
       <div className="crumbs"><Link to={`/book/${bookId}`}><span className="jp">{book.title}</span></Link> / <span>{t('imp.edit')}</span></div>
-      <h1>✏️ {t('imp.edit')}</h1>
+      <h1><Icon n="pencil" /> {t('imp.edit')}</h1>
       {err && <div className="error-text">{err}</div>}
       <StructureEditor book={book} onChange={setBook} thumb={(p) => pageUrl(bookId, p)} />
       <div className="row sticky-actions">
         <button className="btn ghost danger" onClick={async () => {
           if (!confirm(t('imp.confirmDelete'))) return;
           await deleteImport(bookId); nav('/library');
-        }}>🗑 {t('admin.delete')}</button>
+        }}><Icon n="trash" /> {t('admin.delete')}</button>
         <div className="spacer" />
         <button className="btn primary" disabled={busy} onClick={async () => {
           setBusy(true);
@@ -361,7 +362,7 @@ export function EditImportPage() {
             const { share, status, mine, owner, ...clean } = book; // eslint-disable-line @typescript-eslint/no-unused-vars
             await saveStructure(bookId, clean); invalidateLibrary(); nav(`/book/${bookId}`);
           } catch (e) { setErr((e as Error).message); setBusy(false); }
-        }}>💾 {t('imp.saveChanges')}</button>
+        }}><Icon n="save" /> {t('imp.saveChanges')}</button>
       </div>
     </div>
   );

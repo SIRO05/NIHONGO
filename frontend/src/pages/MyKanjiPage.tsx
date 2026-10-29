@@ -14,6 +14,7 @@ import { Quiz } from '@/modules/kanji/Quiz';
 import { WordList } from '@/modules/kanji/WordList';
 import { Writing } from '@/modules/kanji/Writing';
 import { useAuth } from '@/store/auth';
+import { Icon, IconText } from '@/components/Icon';
 
 type Tab = 'manage' | 'cards' | 'list' | 'quiz' | 'write';
 const ACTIVITY: Record<Tab, Activity> = { manage: 'other', cards: 'kanji_cards', list: 'kanji_list', quiz: 'quiz', write: 'kanji_writing' };
@@ -51,7 +52,7 @@ export function MyKanjiPage() {
       <div>
         <div className="crumbs"><Link to="/levels">{t('nav.levels')}</Link> / <span>{t('own.title')}</span></div>
         <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
-          <h1 style={{ margin: 0, flex: 1 }}>✍ {t('own.title')}</h1>
+          <h1 style={{ margin: 0, flex: 1 }}><Icon n="write" /> {t('own.title')}</h1>
           <button className="btn primary" onClick={() => setEditing('new')}>＋ {t('own.create')}</button>
         </div>
         <p className="muted" style={{ margin: '6px 0 0' }}>{t(user ? 'own.intro' : 'own.introGuest')}</p>
@@ -92,9 +93,9 @@ export function MyKanjiPage() {
                     {c.example && <span className="small jp muted">{c.example}</span>}
                   </div>
                   <span className="chip gray small">{c.level}</span>
-                  {c.audio && <button className="btn sm" onClick={() => void playSound({ path: ownWord(c, 0).audio.word })}>🔊</button>}
-                  <button className="btn sm ghost" onClick={() => setEditing(c)}>✎ {t('own.edit')}</button>
-                  <button className="btn sm danger" onClick={() => setConfirm(c)}>🗑</button>
+                  {c.audio && <button className="btn sm" onClick={() => void playSound({ path: ownWord(c, 0).audio.word })}><Icon n="sound" /></button>}
+                  <button className="btn sm ghost" onClick={() => setEditing(c)}><Icon n="pencil" /> {t('own.edit')}</button>
+                  <button className="btn sm danger" onClick={() => setConfirm(c)}><Icon n="trash" /></button>
                 </div>
               ))}
             </div>
@@ -112,11 +113,11 @@ export function MyKanjiPage() {
       {confirm && (
         <div className="modal-back" onClick={() => setConfirm(null)}>
           <div className="modal stack" style={{ gap: 10, width: 'min(420px, 100%)' }} onClick={(e) => e.stopPropagation()} role="alertdialog" aria-modal>
-            <b>🗑 {t('own.confirmTitle')}</b>
+            <b><Icon n="trash" /> {t('own.confirmTitle')}</b>
             <p style={{ margin: 0 }}><span className="jp">{confirm.word}</span> — {t('own.confirmText')}</p>
             <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
               <button className="btn" onClick={() => setConfirm(null)}>{t('rec.cancel')}</button>
-              <button className="btn danger" onClick={() => { const c = confirm; setConfirm(null); void remove(c.id).then(() => setMsg(t('own.deleted'))); }}>🗑 {t('rec.delete')}</button>
+              <button className="btn danger" onClick={() => { const c = confirm; setConfirm(null); void remove(c.id).then(() => setMsg(t('own.deleted'))); }}><Icon n="trash" /> {t('rec.delete')}</button>
             </div>
           </div>
         </div>
@@ -154,8 +155,8 @@ function CardEditor({ card, defaultLevel, onClose, onSaved }: { card: OwnCard | 
           save(f, card?.id).then(() => onSaved(!!card)).catch((x) => setErr(x instanceof ApiError ? x.message : t('af.error'))).finally(() => setBusy(false));
         }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <b>{card ? `✎ ${t('own.edit')}` : `＋ ${t('own.create')}`}</b>
-          <button type="button" className="btn sm ghost icon" onClick={onClose} aria-label={t('common.close')}>✕</button>
+          <b>{card ? <><Icon n="pencil" /> {t('own.edit')}</> : <><Icon n="plus" /> {t('own.create')}</>}</b>
+          <button type="button" className="btn sm ghost icon" onClick={onClose} aria-label={t('common.close')}><Icon n="close" /></button>
         </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <label className="stack" style={{ gap: 2, flex: '1 1 140px' }}><span className="small">{t('own.word')} *</span>
@@ -186,15 +187,15 @@ function CardEditor({ card, defaultLevel, onClose, onSaved }: { card: OwnCard | 
           <span className="small">{t('own.voice')}</span>
           {!user ? <span className="small muted">{t('own.voiceLogin')}</span> : (
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              {voice && <button type="button" className="btn sm" onClick={() => void playSound({ url: audioSrc({ url: voice }) })}>▶ {t('own.voicePlay')}</button>}
+              {voice && <button type="button" className="btn sm" onClick={() => void playSound({ url: audioSrc({ url: voice }) })}><Icon n="play" /> {t('own.voicePlay')}</button>}
               {rec.supported && (rec.state === 'recording'
-                ? <button type="button" className="btn sm danger" onClick={() => void rec.stop().then((b) => b && upload(b, `🎙 ${f.word}`))}>⏹ {t('af.stop')} {rec.seconds}s</button>
-                : <button type="button" className="btn sm" disabled={busy} onClick={() => void rec.start()}>🎙 {t('af.record')}</button>)}
+                ? <button type="button" className="btn sm danger" onClick={() => void rec.stop().then((b) => b && upload(b, `🎙 ${f.word}`))}><Icon n="stop" /> {t('af.stop')} {rec.seconds}s</button>
+                : <button type="button" className="btn sm" disabled={busy} onClick={() => void rec.start()}><Icon n="mic" /> {t('af.record')}</button>)}
               <label className="btn sm" style={{ cursor: 'pointer' }}>⬆ {t('af.upload')}
                 <input type="file" accept="audio/*" hidden onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ''; if (x) void upload(x, `${f.word} · ${x.name}`); }} />
               </label>
-              <button type="button" className="btn sm ghost" onClick={() => void listAudio().then(setMine)}>📂 {t('own.fromMine')}</button>
-              {voice && <button type="button" className="btn sm ghost" onClick={() => { set({ audio_id: null }); setVoice(null); }}>✕ {t('own.voiceRemove')}</button>}
+              <button type="button" className="btn sm ghost" onClick={() => void listAudio().then(setMine)}><Icon n="folderOpen" /> {t('own.fromMine')}</button>
+              {voice && <button type="button" className="btn sm ghost" onClick={() => { set({ audio_id: null }); setVoice(null); }}><Icon n="close" /> {t('own.voiceRemove')}</button>}
             </div>
           )}
           {rec.state === 'denied' && <span className="small bad">{t('af.micDenied')}</span>}
@@ -202,9 +203,9 @@ function CardEditor({ card, defaultLevel, onClose, onSaved }: { card: OwnCard | 
             <div className="stack card" style={{ gap: 4, padding: 8, maxHeight: 180, overflow: 'auto' }}>
               {!mine.length ? <span className="small muted">{t('rec.none')}</span> : mine.map((a) => (
                 <div key={a.id} className="row small" style={{ gap: 6 }}>
-                  <button type="button" className="btn sm" onClick={() => void playSound({ url: audioSrc(a) })}>▶</button>
-                  <span style={{ flex: 1 }}>{a.label || `#${a.id}`}</span>
-                  <button type="button" className="btn sm primary" onClick={() => { useAudio(a); setMine(null); }}>✓</button>
+                  <button type="button" className="btn sm" onClick={() => void playSound({ url: audioSrc(a) })}><Icon n="play" /></button>
+                  <span style={{ flex: 1 }}>{a.label ? <IconText text={a.label} /> : `#${a.id}`}</span>
+                  <button type="button" className="btn sm primary" onClick={() => { useAudio(a); setMine(null); }}><Icon n="check" /></button>
                 </div>
               ))}
             </div>
@@ -213,7 +214,7 @@ function CardEditor({ card, defaultLevel, onClose, onSaved }: { card: OwnCard | 
         {err && <p className="small bad" style={{ margin: 0 }}>{err}</p>}
         <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
           <button type="button" className="btn" onClick={onClose}>{t('rec.cancel')}</button>
-          <button className="btn primary" disabled={busy || !f.word.trim()}>✓ {t('own.save')}</button>
+          <button className="btn primary" disabled={busy || !f.word.trim()}><Icon n="check" /> {t('own.save')}</button>
         </div>
       </form>
     </div>

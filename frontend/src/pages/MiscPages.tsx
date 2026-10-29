@@ -6,6 +6,7 @@ import { contentSource, useLevels } from '@/lib/content';
 import { MODULES } from '@/modules/registry';
 import { useSettings } from '@/store/settings';
 import { GUIDE } from './guideContent';
+import { Icon, IconText } from '@/components/Icon';
 
 // [name, link, what it gives, license] — attribution required by each license
 const VOCAB_SOURCES: [string, string, string, string][] = [
@@ -15,11 +16,15 @@ const VOCAB_SOURCES: [string, string, string, string][] = [
   ['yomitan-jlpt-vocab — stephenmk', 'https://github.com/stephenmk/yomitan-jlpt-vocab', 'Waller’s lists matched to JMdict entries', 'CC BY-SA 4.0'],
   ['Tatoeba', 'https://tatoeba.org/', 'example sentences, their translations and the word-to-sentence index (jpn_indices)', 'CC BY 2.0 FR'],
   ['Tatoeba audio', 'https://tatoeba.org/', 'recordings of example sentences, each under its author’s license (shown on the card)', 'CC BY / CC BY-NC'],
+  ['Uzbek translations of the examples — this project (tools/example_uz.tsv)', 'https://tatoeba.org/', 'made for this site from the Tatoeba sentences', 'CC BY 2.0 FR'],
+  ['VOICEVOX:九州そら, VOICEVOX:WhiteCUL, VOICEVOX:小夜/SAYO, VOICEVOX:剣崎雌雄, VOICEVOX:玄野武宏', 'https://voicevox.hiroshiba.jp/term/',
+    'the voices of the word and example audio (九州そら) and of the synthesised JLPT listening questions', 'free use with this credit'],
+  ['VOICEVOX engine — Hiroshiba Kazuyuki', 'https://github.com/VOICEVOX/voicevox_engine', 'speech synthesis (offline, on this computer)', 'LGPL-3.0'],
   ['KANJIDIC2 — EDRDG', 'https://www.edrdg.org/wiki/index.php/KANJIDIC_Project', 'kanji readings and meanings (kanji cards of your books)', 'CC BY-SA 4.0'],
   ['KanjiVG — Ulrich Apel', 'https://kanjivg.tagaini.net/', 'strokes and stroke order of the kanji (writing practice)', 'CC BY-SA 3.0'],
   ['RapidOCR / PaddleOCR', 'https://github.com/RapidAI/RapidOCR', 'text recognition of scanned pages of your own books (on this computer)', 'Apache-2.0'],
-  ['Open JTalk — Nagoya Institute of Technology', 'https://open-jtalk.sourceforge.net/', 'speech synthesis of words and examples (offline audio files)', 'Modified BSD'],
-  ['HTS voice “Mei” — Nagoya Institute of Technology', 'https://www.mmdagent.jp/', 'the voice of the word and example audio', 'CC BY 3.0'],
+  ['Open JTalk — Nagoya Institute of Technology', 'https://open-jtalk.sourceforge.net/', 'reading check of the synthesised audio; speech synthesis when VOICEVOX is not installed', 'Modified BSD'],
+  ['HTS voice “Mei” — Nagoya Institute of Technology', 'https://www.mmdagent.jp/', 'the voice of the audio made without VOICEVOX (books voiced earlier)', 'CC BY 3.0'],
   ['NAIST-jdic, pyopenjtalk-plus', 'https://github.com/tsukumijima/pyopenjtalk-plus', 'readings and accents for the speech synthesis', 'BSD / MIT'],
 ];
 
@@ -45,7 +50,7 @@ export function SourcesPage() {
       ) : (
         <>
           <p>{t('sources.text')}</p>
-          {levels.data && <div className="card small" style={{ borderColor: 'var(--bad)' }}>⚠ {t('sources.privateTango')}</div>}
+          {levels.data && <div className="card small" style={{ borderColor: 'var(--bad)' }}><Icon n="alert" /> {t('sources.privateTango')}</div>}
           {(levels.data ?? []).map((lv) => (
             <div key={lv.id} className={`card stack lv-${lv.id}`} style={{ gap: 6 }}>
               <span className="chip">JLPT {lv.id}</span>
@@ -100,12 +105,12 @@ export function GuidePage() {
     <div className="stack guide" style={{ maxWidth: 860, gap: 18 }}>
       <h1>{t('nav.guide')}</h1>
       <div className="guide-toc">
-        {sections.map((s, i) => <a key={i} className="chip gray" href={`#g${i}`} onClick={(e) => { e.preventDefault(); document.getElementById(`g${i}`)?.scrollIntoView({ behavior: 'smooth' }); }}>{s.icon} {s.title}</a>)}
+        {sections.map((s, i) => <a key={i} className="chip gray" href={`#g${i}`} onClick={(e) => { e.preventDefault(); document.getElementById(`g${i}`)?.scrollIntoView({ behavior: 'smooth' }); }}><IconText text={s.icon} /> {s.title}</a>)}
       </div>
       {sections.map((s, i) => (
         <section key={i} id={`g${i}`} className="card stack" style={{ gap: 10 }}>
-          <h2>{s.icon} {s.title}</h2>
-          <ul>{s.items.map((x, j) => <li key={j}>{x}</li>)}</ul>
+          <h2><IconText text={s.icon} /> {s.title}</h2>
+          <ul>{s.items.map((x, j) => <li key={j}><IconText text={x} /></li>)}</ul>
           {s.link && <Link className="btn sm" style={{ alignSelf: 'flex-start' }} to={s.link[0]}>{s.link[1]} →</Link>}
         </section>
       ))}

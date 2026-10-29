@@ -196,6 +196,9 @@ class AudioFlag(Base):
     start: Mapped[float] = mapped_column(default=0.0)
     end: Mapped[float] = mapped_column(default=0.0)
     note: Mapped[str] = mapped_column(String(500), default='')
+    # '' = the sound; a text field (word, reading, tr.uz, ex.ja, ex.uz …) with the value the user proposes
+    field: Mapped[str] = mapped_column(String(20), default='')
+    proposed: Mapped[str] = mapped_column(Text, default='')
     status: Mapped[str] = mapped_column(String(10), default='open')  # open | fixed | rejected
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     resolved_by: Mapped[int | None] = mapped_column(ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
@@ -221,3 +224,37 @@ class OwnCard(Base):
     audio_id: Mapped[int | None] = mapped_column(ForeignKey('user_audio.id', ondelete='SET NULL'), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class TextFix(Base):
+    """A corrected text of a word card: the word, its reading, a translation, the example or its translation.
+    target as AudioFix («dict:<word id>», «book:<title>:<n>»); scope 'user' (only in the account of who made it) or
+    'global' (admin / teacher / the book's owner: for everyone)."""
+
+    __tablename__ = 'text_fixes'
+    __table_args__ = (UniqueConstraint('target', 'field', 'scope', 'user_id'),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    target: Mapped[str] = mapped_column(String(300), index=True)
+    field: Mapped[str] = mapped_column(String(20))
+    scope: Mapped[str] = mapped_column(String(10), default='user')
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    value: Mapped[str] = mapped_column(Text, default='')
+    label: Mapped[str] = mapped_column(String(200), default='')
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class WordPicture(Base):
+    """A picture of a word's meaning — a photo or a drawing the user made; only theirs.
+    The file is <data_dir>/user_images/<user id>/<id><ext>."""
+
+    __tablename__ = 'word_pictures'
+    __table_args__ = (UniqueConstraint('user_id', 'target'),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    target: Mapped[str] = mapped_column(String(300))
+    ext: Mapped[str] = mapped_column(String(8), default='.png')
+    mime: Mapped[str] = mapped_column(String(40), default='image/png')
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

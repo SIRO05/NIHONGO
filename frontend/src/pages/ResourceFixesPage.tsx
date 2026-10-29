@@ -1,11 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useT } from '@/i18n';
+import { useT, type TKey } from '@/i18n';
+import { api } from '@/lib/api';
+import { revertTextFix, useWordFixes } from '@/lib/wordFixes';
 import { playSound, type Sound } from '@/components/AudioButton';
 import {
   listFlags, resolveFlag, revertFix, sentFlags, useAudioFixes, type AudioFlagRow,
 } from '@/lib/audioFixes';
 import { useAuth } from '@/store/auth';
+import { Icon, IconText } from '@/components/Icon';
 
 const SoundFixDialog = lazy(() => import('@/components/SoundFixDialog'));
 
@@ -25,6 +28,7 @@ export function ResourceFixesPage() {
   const t = useT();
   const user = useAuth((s) => s.user);
   const fixes = useAudioFixes((s) => s.rows);
+  const textFixes = useWordFixes((s) => s.rows);
   const [tab, setTab] = useState<'review' | 'mine' | 'sent'>('review');
   const [flags, setFlags] = useState<AudioFlagRow[] | null>(null);
   const [sent, setSent] = useState<AudioFlagRow[] | null>(null);
@@ -35,19 +39,21 @@ export function ResourceFixesPage() {
     listFlags(status).then(setFlags).catch(() => setFlags([]));
     sentFlags().then(setSent).catch(() => setSent([]));
     void useAudioFixes.getState().load();
+    void useWordFixes.getState().load(true);
   };
   useEffect(reload, [user?.id, status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!user) return <div className="empty">{t('af.login')} <Link to="/login">{t('nav.login')}</Link></div>;
   const mine = fixes.filter((f) => f.mine);
+  const mineText = textFixes.filter((f) => f.mine);
   return (
     <div className="stack" style={{ gap: 14 }}>
-      <h1 style={{ margin: 0 }}>🛠 {t('af.page')}</h1>
-      <p className="muted" style={{ margin: 0 }}>{t('af.pageIntro')}</p>
+      <h1 style={{ margin: 0 }}><Icon n="wrench" /> {t('af.page')}</h1>
+      <p className="muted" style={{ margin: 0 }}><IconText text={t('af.pageIntro')} /></p>
       <div className="tabs" style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }}>
-        <button className={tab === 'review' ? 'active' : ''} onClick={() => setTab('review')}>📨 {t('af.tabReview')}{flags?.length ? ` · ${flags.filter((f) => f.status === 'open').length}` : ''}</button>
-        <button className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>✓ {t('af.tabMine')} · {mine.length}</button>
-        <button className={tab === 'sent' ? 'active' : ''} onClick={() => setTab('sent')}>⚑ {t('af.tabSent')}</button>
+        <button className={tab === 'review' ? 'active' : ''} onClick={() => setTab('review')}><Icon n="mail" /> {t('af.tabReview')}{flags?.length ? ` · ${flags.filter((f) => f.status === 'open').length}` : ''}</button>
+        <button className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}><Icon n="check" /> {t('af.tabMine')} · {mine.length + mineText.length}</button>
+        <button className={tab === 'sent' ? 'active' : ''} onClick={() => setTab('sent')}><Icon n="flag" /> {t('af.tabSent')}</button>
       </div>
 
       {tab === 'review' && (
@@ -61,11 +67,22 @@ export function ResourceFixesPage() {
               {f.reading && f.reading !== f.label && <span className="jp muted">{f.reading}</span>}
               <span className="chip gray small">{t(`af.st.${f.status}`)}</span>
               <span className="small muted">{f.user.name} · {new Date(f.created_at).toLocaleDateString()}{f.book_id ? ` · ${f.book_id}` : ''}</span>
-              {f.note && <span className="small" style={{ flexBasis: '100%' }}>💬 {f.note}</span>}
+              {f.field && f.field !== 'track' && (
+                <span className="small" style={{ flexBasis: '100%' }}><Icon n="pencil" /> <b>{t(`wf.f.${f.field}` as TKey)}</b>: <span className="jp">«{f.proposed}»</span></span>
+              )}
+              {f.note && <span className="small" style={{ flexBasis: '100%' }}><Icon n="chat" /> {f.note}</span>}
               <div className="row" style={{ gap: 6, marginLeft: 'auto' }}>
-                <button className="btn sm" onClick={() => void playSound({ ...flagSound(f), fix: undefined })}>▶</button>
-                <button className="btn sm primary" onClick={() => setOpen(f)}>🛠 {t('af.fixAll')}</button>
-                {f.status === 'open' && <button className="btn sm ghost" onClick={() => void resolveFlag(f.id, 'rejected').then(reload)}>✕ {t('af.reject')}</button>}
+                {f.field && f.field !== 'track' ? (
+                  f.status === 'open' && <button className="btn sm primary" onClick={() => void api('/words/fixes', {
+                    method: 'PUT', body: { target: f.target, field: f.field, value: f.proposed, scope: 'global', label: f.label, book_id: f.book_id, flag_id: f.id },
+                  }).then(reload)}><Icon n="check" /> {t('af.acceptAll')}</button>
+                ) : (
+                  <>
+                    <button className="btn sm" onClick={() => void playSound({ ...flagSound(f), fix: undefined })}><Icon n="play" /></button>
+                    <button className="btn sm primary" onClick={() => setOpen(f)}><Icon n="wrench" /> {t('af.fixAll')}</button>
+                  </>
+                )}
+                {f.status === 'open' && <button className="btn sm ghost" onClick={() => void resolveFlag(f.id, 'rejected').then(reload)}><Icon n="close" /> {t('af.reject')}</button>}
                 {f.status !== 'open' && <button className="btn sm ghost" onClick={() => void resolveFlag(f.id, 'open').then(reload)}>↺ {t('af.reopen')}</button>}
               </div>
             </div>
@@ -76,7 +93,15 @@ export function ResourceFixesPage() {
       {tab === 'mine' && (
         <div className="stack" style={{ gap: 8 }}>
           <p className="small muted" style={{ margin: 0 }}>{t('af.mineHint')}</p>
-          {!mine.length ? <div className="empty">{t('af.noFixes')}</div> : mine.map((f) => (
+          {mineText.map((f) => (
+            <div key={`t${f.id}`} className="card row" style={{ gap: 10, padding: 10, flexWrap: 'wrap' }}>
+              <span className="jp" style={{ fontSize: 18 }}>{f.label || f.target}</span>
+              <span className="chip gray small">{t(f.scope === 'global' ? 'af.fixedAll' : 'af.fixedMine')}</span>
+              <span className="small">{t(`wf.f.${f.field}` as TKey)}: <span className="jp">«{f.value}»</span></span>
+              <button className="btn sm ghost" style={{ marginLeft: 'auto' }} onClick={() => void revertTextFix(f.id)}>↺ {t('af.revert')}</button>
+            </div>
+          ))}
+          {!mine.length && !mineText.length ? <div className="empty">{t('af.noFixes')}</div> : mine.map((f) => (
             <div key={f.id} className="card row" style={{ gap: 10, padding: 10, flexWrap: 'wrap' }}>
               <span className="jp" style={{ fontSize: 18 }}>{f.label || f.target}</span>
               <span className="chip gray small">{t(f.scope === 'global' ? 'af.fixedAll' : 'af.fixedMine')}</span>
@@ -94,7 +119,7 @@ export function ResourceFixesPage() {
               <span className="jp">{f.label}</span>
               <span className="chip gray small">{t(`af.st.${f.status}`)}</span>
               <span className="small muted">{new Date(f.created_at).toLocaleDateString()}</span>
-              {f.note && <span className="small">💬 {f.note}</span>}
+              {f.note && <span className="small"><Icon n="chat" /> {f.note}</span>}
             </div>
           ))}
         </div>

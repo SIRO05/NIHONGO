@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useT } from '@/i18n';
 import { invalidateLibrary, pageUrl, type Book, type TestBlock, type Unit } from '@/lib/books';
 import { saveStructure } from '@/lib/imports';
+import { Icon } from '@/components/Icon';
 
 /**
  * «Проверить тест» (the owner / the admin): the test made offline from the book's answer pages
@@ -79,7 +80,7 @@ export function TestDraftPanel({ book, unit, onOpenPage, onSaved }: {
           <section key={`${b.title}-${bi}`} className="stack" style={{ gap: 6 }}>
             <div className="row" style={{ gap: 8 }}>
               <h3 style={{ margin: 0 }} className="jp">{b.title}</h3>
-              {b.page && <button className="btn sm ghost" onClick={() => onOpenPage(b.page!)}>📄 {t('unit.page', { n: b.page })}</button>}
+              {b.page && <button className="btn sm ghost" onClick={() => onOpenPage(b.page!)}><Icon n="file" /> {t('unit.page', { n: b.page })}</button>}
             </div>
             {shown.map((it) => (
               <div key={it.n} className={`test-row ${it.doubt || !it.a ? 'doubt' : ''}`}>
@@ -89,7 +90,7 @@ export function TestDraftPanel({ book, unit, onOpenPage, onSaved }: {
                     <button key={o} className={`test-opt ${it.a === o ? 'right' : ''}`} aria-pressed={it.a === o} onClick={() => setAnswer(bi, it.n, o)}>{o}</button>
                   ))}
                 </div>
-                <button className="btn sm ghost icon" title={t('td.remove')} aria-label={t('td.remove')} onClick={() => removeItem(bi, it.n)}>✕</button>
+                <button className="btn sm ghost icon" title={t('td.remove')} aria-label={t('td.remove')} onClick={() => removeItem(bi, it.n)}><Icon n="close" /></button>
               </div>
             ))}
             {!onlyDoubt && <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => addItem(bi)}>＋ {t('td.add')}</button>}
@@ -100,8 +101,8 @@ export function TestDraftPanel({ book, unit, onOpenPage, onSaved }: {
       {err && <p className="small bad" style={{ margin: 0 }}>{err}</p>}
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <button className="btn primary" disabled={busy || items.some((it) => !it.a)} title={items.some((it) => !it.a) ? t('td.needAll') : undefined}
-          onClick={() => void save(true)}>✓ {t('td.confirm')}</button>
-        <button className="btn danger" disabled={busy} onClick={() => { if (window.confirm(t('td.dropAsk'))) void save(false); }}>🗑 {t('td.drop')}</button>
+          onClick={() => void save(true)}><Icon n="check" /> {t('td.confirm')}</button>
+        <button className="btn danger" disabled={busy} onClick={() => { if (window.confirm(t('td.dropAsk'))) void save(false); }}><Icon n="trash" /> {t('td.drop')}</button>
       </div>
       {items.some((it) => !it.a) && <span className="small muted">{t('td.needAll')}</span>}
     </div>

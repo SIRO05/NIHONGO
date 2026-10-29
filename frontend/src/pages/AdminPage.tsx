@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { formatDuration } from '@/lib/format';
 import type { Overview, Role, User } from '@/lib/types';
 import { useAuth } from '@/store/auth';
+import { Icon } from '@/components/Icon';
 
 interface SiteStats { users: number; roles: Record<string, number>; active_7d: number; total_time: number; by_activity: Record<string, number>; groups: number; quizzes: number }
 type AdminUser = User & { time_total: number };
@@ -36,8 +37,8 @@ export function AdminPage() {
     <div className="stack" style={{ gap: 20 }}>
       <h1>{t('admin.title')}</h1>
       <div className="tabs" style={{ alignSelf: 'flex-start' }}>
-        <button className={view === 'users' ? 'active' : ''} onClick={() => setView('users')}>👥 {t('admin.tabUsers')}</button>
-        <button className={view === 'books' ? 'active' : ''} onClick={() => setView('books')}>📚 {t('admin.tabBooks')}</button>
+        <button className={view === 'users' ? 'active' : ''} onClick={() => setView('users')}><Icon n="users" /> {t('admin.tabUsers')}</button>
+        <button className={view === 'books' ? 'active' : ''} onClick={() => setView('books')}><Icon n="library" /> {t('admin.tabBooks')}</button>
       </div>
       {error && <div className="error-text">{error}</div>}
       {view === 'books' ? <AdminBooks /> : <>
@@ -138,11 +139,11 @@ function AdminBooks() {
       <div className="card stack" style={{ padding: 0 }}>
         <div className="row" style={{ padding: '16px 16px 0' }}>
           <div className="stack" style={{ gap: 4 }}>
-            <h3>📥 {t('admin.imported')}</h3>
+            <h3><Icon n="download" /> {t('admin.imported')}</h3>
             <p className="small muted" style={{ margin: 0 }}>{t('admin.importedHint')}</p>
           </div>
           <div className="spacer" />
-          <Link to="/import" className="btn primary sm">📥 {t('imp.import')}</Link>
+          <Link to="/import" className="btn primary sm"><Icon n="download" /> {t('imp.import')}</Link>
         </div>
         {imports && imports.length === 0 ? <p className="small muted" style={{ padding: '0 16px 8px' }}>{t('admin.noImports')}</p> : (
           <div style={{ overflowX: 'auto' }}>
@@ -164,7 +165,7 @@ function AdminBooks() {
         )}
       </div>
       <details className="card stack" style={{ gap: 10 }}>
-        <summary><b>➕ {t('admin.addTitle')}</b></summary>
+        <summary><b><Icon n="plus" /> {t('admin.addTitle')}</b></summary>
         <ol className="stack" style={{ gap: 8, margin: 0, paddingLeft: 20 }}>
           {steps.map((k) => <li key={k}>{t(k)}</li>)}
         </ol>

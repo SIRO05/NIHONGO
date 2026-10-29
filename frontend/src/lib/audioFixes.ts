@@ -7,7 +7,9 @@ export interface Clip { src: string; s: number; e: number }
 /** What a sound is the sound of — for «⚑ Неверный звук» and its corrections (backend app/routers/audio.py).
  *  key: «dict:<word id>:word», «book:<book title>:<word number>:example» (by the title: it holds for every copy of the
  *  book and after a new import of it); book: the imported book that holds the track (its clips are cut there). */
-export interface SoundFix { key: string; label: string; reading?: string; book?: string; clip?: Clip; own?: boolean } // own: the user owns the book
+// book: an imported book (its tracks cut at /imports/…/clip); lib: a book built into the site (/content/clip); own: the
+// user owns the book; credit: where the sound comes from when it is not a piece of a track (synthesis, a recording)
+export interface SoundFix { key: string; label: string; reading?: string; book?: string; lib?: string; clip?: Clip; own?: boolean; credit?: string; hint?: string } // hint: where it was cut from, said for the user
 
 export interface AudioFixRow {
   id: number; target: string; scope: 'user' | 'global'; kind: 'clip' | 'file'; src: string; start: number; end: number;
@@ -16,6 +18,11 @@ export interface AudioFixRow {
 
 /** The exact piece of a track, cut on the server (a browser seeks only roughly in a long variable-bitrate mp3). */
 export const clipUrl = (book: string, c: Clip) => `${API_BASE}/imports/${book}/clip/${c.src}?s=${c.s.toFixed(2)}&e=${c.e.toFixed(2)}`;
+/** The piece of the sound's own book: an imported one or one built into the site (null: no book track). */
+export const pieceUrl = (fix: Pick<SoundFix, 'book' | 'lib'>, c: Clip) =>
+  fix.book ? clipUrl(fix.book, c) : fix.lib ? `${API_BASE}/content/clip/${fix.lib}/${c.src}?s=${c.s.toFixed(2)}&e=${c.e.toFixed(2)}` : null;
+/** 83.4 → «1:23» */
+export const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 export const audioApiUrl = (path: string) => (path.startsWith('/api/') ? API_BASE + path.slice(4) : path);
 
 interface FixState {
@@ -52,7 +59,7 @@ export function fixedUrl(fix: SoundFix | undefined): string | null {
   const r = useAudioFixes.getState().byKey.get(fix.key);
   if (!r) return null;
   if (r.kind === 'file' && r.audio) return audioApiUrl(r.audio);
-  if (r.kind === 'clip' && fix.book) return clipUrl(fix.book, { src: r.src, s: r.start, e: r.end });
+  if (r.kind === 'clip') return pieceUrl(fix, { src: r.src, s: r.start, e: r.end });
   return null;
 }
 
@@ -62,6 +69,7 @@ export const fixOf = (fix: SoundFix | undefined) => (fix ? useAudioFixes.getStat
 export interface AudioFlagRow {
   id: number; target: string; book_id: string; label: string; reading: string; sound: string; src: string; start: number;
   end: number; note: string; status: 'open' | 'fixed' | 'rejected'; created_at: string; user: { id: number; name: string };
+  field: string; proposed: string; // a text error: the field and the value proposed ('' = the sound)
 }
 
 /** «Отправить на рассмотрение»: the admin, the teachers and the book's owner see it in «Исправление ресурсов». */

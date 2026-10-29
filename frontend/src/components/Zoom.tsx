@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '@/i18n';
+import { Icon } from '@/components/Icon';
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const dist = (p: Map<number, { x: number; y: number }>) => {
@@ -111,7 +112,7 @@ export function ImageViewer({ src, label, onClose, onPrev, onNext }: { src: stri
         {onPrev && <button className="btn sm" onClick={onPrev} aria-label="prev">←</button>}
         {onNext && <button className="btn sm" onClick={onNext} aria-label="next">→</button>}
         <ZoomControls zoom={s} setZoom={setS} min={1} max={6} />
-        <button className="btn sm" onClick={onClose}>✕ {t('zoom.close')}</button>
+        <button className="btn sm" onClick={onClose}><Icon n="close" /> {t('zoom.close')}</button>
       </div>
       <div className="viewer-stage" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
         onWheel={(e) => setS((x) => clamp(x * Math.exp(-e.deltaY * 0.0015), 1, 6))}

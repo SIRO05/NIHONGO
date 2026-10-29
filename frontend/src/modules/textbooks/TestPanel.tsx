@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import type { Book, TestBlock, Track, Unit } from '@/lib/books';
 import { useStudy, useUnitState } from '@/store/studyState';
+import { Icon } from '@/components/Icon';
 
 /**
  * The lesson's test, numbered as in the book (問題1 1, 2, 3 …). The question is read on the book page (left), the
@@ -64,8 +65,8 @@ export function TestPanel({ book, unit, onOpenPage, onPlay }: {
           <section key={b.title} className="stack" style={{ gap: 6 }}>
             <div className="row" style={{ gap: 8 }}>
               <h3 style={{ margin: 0 }} className="jp">{b.title}</h3>
-              {b.track && tracks.has(b.track) && <button className="btn sm ghost" onClick={() => onPlay(b.track!)}>▶ {t('test.example')}</button>}
-              {b.page && <button className="btn sm ghost" onClick={() => onOpenPage(b.page!)}>📄 {t('unit.page', { n: b.page })}</button>}
+              {b.track && tracks.has(b.track) && <button className="btn sm ghost" onClick={() => onPlay(b.track!)}><Icon n="play" /> {t('test.example')}</button>}
+              {b.page && <button className="btn sm ghost" onClick={() => onOpenPage(b.page!)}><Icon n="file" /> {t('unit.page', { n: b.page })}</button>}
             </div>
             {items.map((it) => {
               const mine = chosen[key(b, it.n)];
@@ -73,7 +74,7 @@ export function TestPanel({ book, unit, onOpenPage, onPlay }: {
                 <div key={it.n} className={`test-row ${mine && it.a ? (mine === it.a ? 'ok' : 'bad') : ''}`}>
                   <span className="test-n">{it.label ?? it.n}</span>
                   {it.track && tracks.has(it.track) && (
-                    <button className="btn sm icon ghost" onClick={() => onPlay(it.track!)} title={t('test.listen')} aria-label={t('test.listen')}>▶</button>
+                    <button className="btn sm icon ghost" onClick={() => onPlay(it.track!)} title={t('test.listen')} aria-label={t('test.listen')}><Icon n="play" /></button>
                   )}
                   {it.text && <span className="jp small test-q">{it.text}</span>}
                   <div className="test-opts">
@@ -88,7 +89,7 @@ export function TestPanel({ book, unit, onOpenPage, onPlay }: {
                       );
                     })}
                   </div>
-                  {mine && it.a ? <span className="test-mark" aria-hidden>{mine === it.a ? '✓' : '✗'}</span> : null}
+                  {mine && it.a ? <span className="test-mark" aria-hidden>{mine === it.a ? <Icon n="check" /> : <Icon n="close" />}</span> : null}
                 </div>
               );
             })}
@@ -97,7 +98,7 @@ export function TestPanel({ book, unit, onOpenPage, onPlay }: {
       })}
       {finished && (
         <div className="card stack test-result" style={{ gap: 8, alignItems: 'center', textAlign: 'center' }}>
-          <div style={{ fontSize: 36 }}>{pct >= 80 ? '🎉' : pct >= 60 ? '👍' : '📚'}</div>
+          <div style={{ fontSize: 36 }}>{pct >= 80 ? <Icon n="party" /> : pct >= 60 ? <Icon n="thumbsUp" /> : <Icon n="library" />}</div>
           <b style={{ fontSize: 20 }}>{t('test.result', { c: right.length, t: keyed.length, p: pct })}</b>
           <div className="row" style={{ justifyContent: 'center' }}>
             {wrongSet.size > 0 && <button className="btn primary" onClick={() => restart(true)}>↺ {t('test.redoWrong', { n: wrongSet.size })}</button>}

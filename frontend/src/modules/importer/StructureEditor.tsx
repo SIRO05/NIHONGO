@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useT, type TKey } from '@/i18n';
-import { CATEGORIES, KIND_ICON, LEVELS, SKILLS, TRACK_KINDS, type Book, type BookGroup, type Skill, type TestBlock, type Track, type Unit } from '@/lib/books';
+import { CATEGORIES, LEVELS, SKILLS, TRACK_KINDS, type Book, type BookGroup, type Skill, type TestBlock, type Track, type Unit } from '@/lib/books';
 import { clock } from '@/lib/format';
 import { ImageViewer } from '@/components/Zoom';
+import { Icon } from '@/components/Icon';
 
 /**
  * Editor of a book's structure: title/level/section, groups → lessons → PDF pages, skills, audio per lesson,
@@ -71,7 +72,7 @@ export function StructureEditor({ book, onChange, thumb }: { book: Book; onChang
         <button className="btn sm" onClick={alignPages} title={t('imp.alignHint')}>↕ {t('imp.align')}</button>
         <button className="btn sm" onClick={() => setGroups([...book.groups, { title: t('imp.newGroup'), units: [{ id: newId(), label: String(units.length + 1), title: '', pages: [1, 1], skills: [...book.skills] }] }])}>＋ {t('imp.addGroup')}</button>
       </div>
-      {problems.length > 0 && <div className="error-text">⚠ {t('imp.badPages', { list: problems.join(', '), n })}</div>}
+      {problems.length > 0 && <div className="error-text"><Icon n="alert" /> {t('imp.badPages', { list: problems.join(', '), n })}</div>}
 
       {book.groups.map((g, gi) => (
         <div key={gi} className="card stack editor-group" style={{ gap: 8 }}>
@@ -99,13 +100,13 @@ export function StructureEditor({ book, onChange, thumb }: { book: Book; onChang
                       onClick={() => editUnit(gi, ui, { skills: u.skills.includes(s) ? u.skills.filter((x) => x !== s) : [...u.skills, s] as Skill[] })}>
                       {s === 'grammar' ? '文' : s === 'reading' ? '読' : '聴'}</button>
                   ))}
-                  {u.tracks?.length ? <span className="small muted">🎧{u.tracks.length}</span> : null}
+                  {u.tracks?.length ? <span className="small muted"><Icon n="headphones" />{u.tracks.length}</span> : null}
                 </span>
                 <span className="row" style={{ gap: 2, flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
-                  <button className="btn sm ghost icon" title={t('imp.preview')} onClick={() => show(u.pages[0])}>👁</button>
-                  <button className={`btn sm ghost icon ${u.test?.length ? 'active' : ''}`} title={t('imp.test')} onClick={() => setTestOf(testOf === u.id ? null : u.id)}>📝</button>
+                  <button className="btn sm ghost icon" title={t('imp.preview')} onClick={() => show(u.pages[0])}><Icon n="eye" /></button>
+                  <button className={`btn sm ghost icon ${u.test?.length ? 'active' : ''}`} title={t('imp.test')} onClick={() => setTestOf(testOf === u.id ? null : u.id)}><Icon n="file" /></button>
                   <button className="btn sm ghost icon" title={t('imp.addAfter')} onClick={() => addUnit(gi, ui)}>＋</button>
-                  <button className="btn sm ghost icon danger" title={t('admin.delete')} onClick={() => removeUnit(gi, ui)}>✕</button>
+                  <button className="btn sm ghost icon danger" title={t('admin.delete')} onClick={() => removeUnit(gi, ui)}><Icon n="close" /></button>
                 </span>
               </div>
             )).flatMap((row, ui) => {
@@ -124,7 +125,7 @@ export function StructureEditor({ book, onChange, thumb }: { book: Book; onChang
 
       {tracks.length > 0 && (
         <div className="card stack" style={{ gap: 8 }}>
-          <h3 style={{ margin: 0 }}>🎧 {t('imp.audio')} · {tracks.length}</h3>
+          <h3 style={{ margin: 0 }}><Icon n="headphones" /> {t('imp.audio')} · {tracks.length}</h3>
           <p className="small muted" style={{ margin: 0 }}>{t('imp.audioHint')}</p>
           <div className="track-rows">
             {tracks.map(({ tr, unit }) => (
@@ -135,7 +136,7 @@ export function StructureEditor({ book, onChange, thumb }: { book: Book; onChang
                 {/* what the recording is: a text read aloud, a 聴解 task, a dialogue… (the player groups by it) */}
                 <select className="select inline small" value={tr.kind} aria-label={t('imp.trackKind')}
                   onChange={(e) => setGroups(book.groups.map((g) => ({ ...g, units: g.units.map((u) => ({ ...u, tracks: u.tracks?.map((x) => (x.id === tr.id ? { ...x, kind: e.target.value, label: undefined } : x)) })) })))}>
-                  {TRACK_KINDS.filter((k) => k !== 'tts').map((k) => <option key={k} value={k}>{KIND_ICON[k] ?? '🔊'} {t(`kind.${k}` as TKey)}</option>)}
+                  {TRACK_KINDS.filter((k) => k !== 'tts').map((k) => <option key={k} value={k}>{t(`kind.${k}` as TKey)}</option>)}
                 </select>
                 <select className="select inline small" value={unit} onChange={(e) => setGroups(moveTracks(book.groups, [tr], e.target.value))}>
                   {units.map((u) => <option key={u.id} value={u.id}>{u.label} {u.title.slice(0, 24)}</option>)}
@@ -147,7 +148,7 @@ export function StructureEditor({ book, onChange, thumb }: { book: Book; onChang
       )}
 
       <div className="card stack" style={{ gap: 8 }}>
-        <h3 style={{ margin: 0 }}>📖 {t('imp.guide')}</h3>
+        <h3 style={{ margin: 0 }}><Icon n="book" /> {t('imp.guide')}</h3>
         <p className="small muted" style={{ margin: 0 }}>{t('imp.guideHint')}</p>
         <textarea className="input jp" rows={4} value={(book.guide?.steps ?? book.guide?.tips ?? []).join('\n')}
           onChange={(e) => {

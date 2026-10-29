@@ -11,8 +11,9 @@ The official sample recordings (jlpt.jp/samples, NxSample.mp3) are partial: some
   2. The recording is cut per question (tools/jlpt_listening.py) and every piece is matched with the script: a piece
      goes to the question whose text it says (not to the number the recognition heard), so a recording never
      belongs to another situation.
-  3. A question of the script with no recording is synthesised from the script (Open JTalk; narrator, women and men
-     at different pitches) and marked as such: «🤖 синтез по официальной скрипте».
+  3. A question of the script with no recording is synthesised from the script (VOICEVOX: narrator, women and men with
+     their own voices, tools/voicevox.py; without it Open JTalk at different pitches) and marked as such:
+     «🤖 синтез по официальной скрипте, VOICEVOX:…» (the credit the voices ask for).
   4. The test of each part: the question numbers and their 問題 from the question booklet (Nx-mondai.pdf, read the
      same way), the answers from the official answer sheet (answerKey), the listening questions with their tracks.
 """
@@ -104,36 +105,48 @@ def similarity(a: str, b: str) -> float:
     return sum(x.size for x in m.get_matching_blocks()) / min(len(a), len(b))
 
 
-def speak(lines: list[str], ban: int, dst: Path):
-    """Synthesise one question from its script: «M番», the lines (narrator / women / men at their own pitch),
-    a pause before the options and after the end (time to answer, as on the CD)."""
-    import pyopenjtalk
-    pcm, sr = [], 48000
+def speak(lines: list[str], ban: int, dst: Path) -> str:
+    """Synthesise one question from its script: «M番», the lines (narrator, women and men with their own voices), a pause
+    before the options and after the end (time to answer, as on the CD). Returns the credit of the voices used.
+    VOICEVOX (tools/voicevox.py) when installed, else Open JTalk at different pitches."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import voicevox as vv
+    use_vv = vv.start()
+    pcm, sr, used = [], 24000, []
 
-    def say(text, tone=0.0, pause=0.6):
+    def say(text, voice, tone=0.0, pause=0.6):
         nonlocal sr
         text = re.sub(r'^(?:[MF]|男|女)\d?\s*[:：]', '', text).strip()
         if not re.search(r'[ぁ-んァ-ヶ一-鿿0-9]', text):
             return
-        x, sr = pyopenjtalk.tts(text, half_tone=tone, speed=0.95)
+        if use_vv:
+            raw, sr = vv.synth(text, voice, speed=0.95, pre=0.05, post=0.05)
+            x = np.frombuffer(raw, np.int16).astype(np.float64)
+            used.append(voice)
+        else:
+            import pyopenjtalk
+            x, sr = pyopenjtalk.tts(text, half_tone=tone, speed=0.95)
         pcm.append(x)
         pcm.append(np.zeros(int(sr * pause)))
 
-    say(f'{ban}番', 0, 0.8)
+    say(f'{ban}番', vv.NARRATOR, 0, 0.8)
     for line in lines:
         sp = re.match(r'^(M|F|男|女)(\d?)\s*[:：]', line)
         opt = re.match(r'^[1-4]\s*[.．、]', line)
         if opt and not sp:
-            say(line, 0, 1.2)
+            say(line, vv.NARRATOR, 0, 1.2)
         elif sp:
-            tone = -4.5 if sp[1] in ('M', '男') else 1.5 if sp[2] == '2' else 0.5
-            say(line, tone + (-1.5 if sp[1] in ('M', '男') and sp[2] == '2' else 0), 0.5)
+            man, second = sp[1] in ('M', '男'), sp[2] == '2'
+            voice = (vv.MAN2 if second else vv.MAN) if man else (vv.WOMAN2 if second else vv.WOMAN)
+            tone = -4.5 if man else 1.5 if second else 0.5
+            say(line, voice, tone + (-1.5 if man and second else 0), 0.5)
         else:
-            say(line, -1.0, 1.0)  # the narrator: context, the question
+            say(line, vv.NARRATOR, -1.0, 1.0)  # the narrator: context, the question
     pcm.append(np.zeros(int(sr * 3)))
     audio = np.clip(np.concatenate(pcm), -32768, 32767).astype(np.int16).tobytes()
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(sr), '-ac', '1', '-i', '-', '-ar', '24000',
                     '-c:a', 'libmp3lame', '-b:a', '48k', str(dst)], input=audio, check=True)
+    return vv.credit(*used) if used else 'Open JTalk (Mei)'
 
 
 def asr_segments(listen: Path) -> list[tuple[float, float, str]]:
@@ -246,19 +259,21 @@ def main():
                                                 '-c:a', 'libmp3lame', '-b:a', '96k', str(dst)], check=True)
         for n, (a, b) in heads.items():  # the opening, and the instructions + example of every 問題
             cut(a, b, out / f'{n}-00.mp3')
-            info[f'{n:02d}-00'] = {'label': '聴解・はじめに' if n == 0 else f'聴解 問題{n}・説明と例', 'kind': 'listening'}
+            info[f'{n:02d}-00'] = {'label': '聴解・はじめに' if n == 0 else f'聴解 問題{n}・説明と例', 'kind': 'listening',
+                                   'orig': {'file': f'{lv}Sample.mp3', 's': round(a, 2), 'e': round(b, 2)}}
         for key, lines in sorted(items.items()):
             n, q = key
             tid = f'{n:02d}-{q:02d}'
             dst = out / f'{n}-{q:02d}.mp3'
             if key in recorded:
                 cut(*recorded[key], dst)
-                info[tid] = {'label': f'聴解 問題{n}・{q}番', 'kind': 'listening'}
+                info[tid] = {'label': f'聴解 問題{n}・{q}番', 'kind': 'listening',  # where it was cut from (shown to the user)
+                             'orig': {'file': f'{lv}Sample.mp3', 's': round(recorded[key][0], 2), 'e': round(recorded[key][1], 2)}}
             else:
-                speak(lines, q, dst)
-                info[tid] = {'label': f'聴解 問題{n}・{q}番 · 🤖', 'kind': 'listening', 'synthetic': True}
+                voices = speak(lines, q, dst)
+                info[tid] = {'label': f'聴解 問題{n}・{q}番 · 🤖', 'kind': 'listening', 'synthetic': True, 'credit': voices}
                 report.append(f'{n}-{q:02d}: not in the official recording — synthesised from the script')
-            script_text[tid] = (SYNTH + '\n' if key not in recorded else f'({SCRIPT_NOTE})\n') + '\n'.join(lines)
+            script_text[tid] = (f"{SYNTH}, {info[tid]['credit']}\n" if key not in recorded else f'({SCRIPT_NOTE})\n') + '\n'.join(lines)
         # 3) the book description: the tracks, their labels and transcripts, the tests
         book['audio'] = {'dir': f'jlpt official/{lv}/listening/site', 'pattern': r'^(\d+)-(\d+)\.mp3$'}
         listen_unit['tracks'] = sorted(info)

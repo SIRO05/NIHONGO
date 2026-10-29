@@ -13,6 +13,7 @@ import { sectionStats, useProgress } from '@/store/progress';
 import { useDictIndex, useShareMarks } from './wordbook';
 import { BUILTIN_BOOKS } from '@/lib/builtinBooks';
 import { Writing } from '@/modules/kanji/Writing';
+import { Icon } from '@/components/Icon';
 
 /**
  * Word books in «Словарь»: the words of your imported word and kanji books (Tango, 総まとめ 語彙/漢字…), lesson by
@@ -30,7 +31,7 @@ export function WordBookList() {
   if (!books.length) return null;
   return (
     <section className="stack" style={{ gap: 12 }}>
-      <h2>📚 {t('wb.title')}</h2>
+      <h2><Icon n="library" /> {t('wb.title')}</h2>
       <p className="muted small" style={{ margin: 0 }}>{t('wb.desc')}</p>
       <div className="grid cols-2">{books.map((b) => <WordBookCard key={b.id} summary={b} />)}</div>
     </section>
@@ -80,7 +81,7 @@ export function WordBookPage() {
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <div><span className="chip">{b.level}</span><h1 className="jp" style={{ marginTop: 8 }}>{b.title}</h1></div>
         <div className="spacer" />
-        <Link className="btn ghost" to={`/book/${b.id}`}>📖 {t('wb.openBook')}</Link>
+        <Link className="btn ghost" to={`/book/${b.id}`}><Icon n="book" /> {t('wb.openBook')}</Link>
       </div>
       {b.groups.map((g, gi) => {
         const units = g.units.filter((u) => u.words?.length);
@@ -140,7 +141,7 @@ export function WordBookUnitPage() {
           <h1 className="jp" style={{ marginTop: 8 }}>{unit.title}</h1>
         </div>
         <div className="spacer" />
-        <Link className="btn ghost" to={`/book/${b.id}/${unit.id}`}>📖 {t('wb.openPages', { a: unit.pages[0], b: unit.pages[1] })}</Link>
+        <Link className="btn ghost" to={`/book/${b.id}/${unit.id}`}><Icon n="book" /> {t('wb.openPages', { a: unit.pages[0], b: unit.pages[1] })}</Link>
       </div>
       <div className="row">
         <div style={{ flex: 1, maxWidth: 360 }}><ProgressBar known={p.known} learning={p.learning} total={p.total} /></div>

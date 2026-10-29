@@ -6,7 +6,7 @@ import { stopSound } from '@/components/AudioButton';
 import { Loading } from '@/components/Loading';
 import { useActivity } from '@/hooks/studyTimer';
 import { useT, type TKey } from '@/i18n';
-import { allUnits, findUnit, KIND_ICON, pageUrl, sectionOf, TRACK_KINDS, trackTitle, unitPages, useBook, type Skill, type Track } from '@/lib/books';
+import { allUnits, findUnit, pageUrl, sectionOf, type Skill, type Track, TRACK_KINDS, trackFix, trackTitle, unitPages, useBook } from '@/lib/books';
 import { clock } from '@/lib/format';
 import { useAuth } from '@/store/auth';
 import { useStudy, useUnitState } from '@/store/studyState';
@@ -16,6 +16,8 @@ import { TestDraftPanel } from './TestDraftPanel';
 import { AnswerSheet, CardsPanel, MethodSteps, NotesPanel, ReadingTimer } from './UnitTools';
 import { WordsPanel } from './WordsPanel';
 import { PORTABLE } from '@/lib/portable';
+import { mmss } from '@/lib/audioFixes';
+import { Icon, IconText } from '@/components/Icon';
 
 type Tab = 'words' | 'test' | 'check' | 'method' | 'audio' | 'answers' | 'cards' | 'notes' | 'timer';
 
@@ -90,6 +92,14 @@ export function UnitPage() {
     }
     document.querySelector(`[data-page="${p}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+  // «⚑ Ошибка в записи»: where the track was cut from, said for the user
+  const trackFixFor = (tr: Track) => {
+    const { fix, where } = trackFix(b, tr);
+    const hint = where && (where.file
+      ? t('af.trackFrom', { file: where.file, s: mmss(where.s), e: mmss(where.e) })
+      : t('af.trackInRecording', { s: mmss(where.s), e: mmss(where.e) }));
+    return { ...fix, hint: hint || undefined };
+  };
   const playTrack = (id: string) => { setTrackId(id); setSheet(true); setParams({ skill, tab: 'audio' }, { replace: true }); };
   const hasTimer = skill === 'reading' || b.category === 'exam';
   // «Проверить тест»: a test made from the answer pages waits for the owner (the admin) before anyone sees it
@@ -119,13 +129,13 @@ export function UnitPage() {
           <div className="spacer" />
           {(user || PORTABLE) && (
             <div className="card stat" style={{ padding: '8px 14px' }}>
-              <span>⏱ {t('unit.time')}</span>
+              <span><Icon n="timer" /> {t('unit.time')}</span>
               <b style={{ fontSize: 18 }}>{clock(timer.sessionSeconds)}</b>
             </div>
           )}
           {st.status === 'done'
             ? <button className="btn" onClick={() => patchUnit(b.id, unit.id, { status: 'doing' })}>{t('unit.markUndone')}</button>
-            : <button className="btn primary" onClick={() => patchUnit(b.id, unit.id, { status: 'done' })}>{t('unit.markDone')}</button>}
+            : <button className="btn primary" onClick={() => patchUnit(b.id, unit.id, { status: 'done' })}><IconText text={t('unit.markDone')} /></button>}
         </div>
       </div>
       {!user && <GuestHint compact />}
@@ -144,10 +154,10 @@ export function UnitPage() {
                   style={{ aspectRatio: `1 / ${b.pageRatio ?? 1.414}` }} />
                 <div className="page-foot">
                   <span className="small muted">{p}</span>
-                  <button className="btn sm ghost icon" title={t('zoom.full')} aria-label={t('zoom.full')} onClick={() => setViewer(p)}>🔍</button>
+                  <button className="btn sm ghost icon" title={t('zoom.full')} aria-label={t('zoom.full')} onClick={() => setViewer(p)}><Icon n="search" /></button>
                   {(tracksByPage.get(p) ?? []).map((tr) => (
                     <button key={tr.id} className={`audio-btn ${track?.id === tr.id && tab === 'audio' ? 'playing' : ''}`} onClick={() => playTrack(tr.id)}>
-                      ▶ {tr.id} · {trackTitle(tr, kindName)}
+                      <Icon n="play" /> {tr.id} · <IconText text={trackTitle(tr, kindName)} />
                     </button>
                   ))}
                 </div>
@@ -174,16 +184,16 @@ export function UnitPage() {
                   <select className="select jp" value={track.id} onChange={(e) => { setAutoStart(false); setTrackId(e.target.value); }}>
                     {TRACK_KINDS.concat(unit.tracks.map((x) => x.kind).filter((k) => !TRACK_KINDS.includes(k)))
                       .filter((k, i, all) => all.indexOf(k) === i && unit.tracks!.some((x) => x.kind === k)).map((k) => (
-                        <optgroup key={k} label={`${KIND_ICON[k] ?? '🔊'} ${kindName(k)}`}>
+                        <optgroup key={k} label={kindName(k)}>
                           {unit.tracks!.filter((x) => x.kind === k).map((tr) => (
-                            <option key={tr.id} value={tr.id}>{tr.id} · {tr.label || kindName(tr.kind)}{tr.synthetic ? ' · 🤖' : ''}{tr.page ? ` · p.${tr.page}` : ''}{tr.script ? ' · 📝' : ''}</option>
+                            <option key={tr.id} value={tr.id}>{tr.id} · {tr.label || kindName(tr.kind)}{tr.synthetic ? ' · AI' : ''}{tr.page ? ` · p.${tr.page}` : ''}{tr.script ? ' · ✎' : ''}</option>
                           ))}
                         </optgroup>
                       ))}
                   </select>
-                  <div className="chip" style={{ alignSelf: 'flex-start' }}>{trackTitle(track, kindName)}</div>
-                  {track.page && <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => openPage(track.page!)}>📄 {t('unit.page', { n: track.page })}</button>}
-                  <AudioPlayer key={track.id} bookId={b.id} track={track} onOpenPage={openPage} exam={b.category === 'exam'} autoStart={autoStart}
+                  <div className="chip" style={{ alignSelf: 'flex-start' }}><IconText text={trackTitle(track, kindName)} /></div>
+                  {track.page && <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => openPage(track.page!)}><Icon n="file" /> {t('unit.page', { n: track.page })}</button>}
+                  <AudioPlayer key={track.id} bookId={b.id} track={track} onOpenPage={openPage} exam={b.category === 'exam'} autoStart={autoStart} fix={trackFixFor(track)}
                     onNext={nextTrack ? () => { setAutoStart(true); setTrackId(nextTrack.id); } : undefined} onAddCard={() => addCard({
                     id: `audio-${b.id}-${track.id}`, type: 'audio', front: `🎧 ${b.title} · ${track.id}`,
                     back: track.script ?? '', ref: { book: b.id, unit: unit.id, page: track.page ?? unit.pages[0], track: track.id, file: track.file, skill: 'listening' },

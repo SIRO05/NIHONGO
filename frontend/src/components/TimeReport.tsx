@@ -24,7 +24,7 @@ export function TimeReport({ data }: { data: Overview }) {
       <div className="grid cols-4">
         <div className="card stat"><span>{t('stats.total')}</span><b>{fmt(data.time.total)}</b></div>
         <div className="card stat"><span>{t('stats.today')}</span><b>{fmt(data.time.today)}</b></div>
-        {Object.entries(data.progress).map(([lv, p]) => (
+        {Object.entries(data.progress).filter(([lv]) => /^N[1-5]$/.test(lv)).map(([lv, p]) => (
           <div key={lv} className={`card stat lv-${lv}`}><span>{lv} · {t('status.known')} / {t('status.learning')}</span>
             <b style={{ color: 'var(--accent)' }}>{p.known} <span className="muted" style={{ fontSize: 16 }}>/ {p.learning}</span></b></div>
         ))}
@@ -65,7 +65,8 @@ export function TimeReport({ data }: { data: Overview }) {
                   <tr key={key}>
                     <td style={{ width: 120 }}><span className={`chip lv-${key.split('-')[0]}`}>{key.includes(':') ? key.split(':')[0].split('-')[0] : key}</span></td>
                     <td>{f ? <Link to={`/section/${key}`}><span className="jp">{f.section.title.ja}</span> <span className="muted small">{L(f.section.title)}</span></Link>
-                      : key.includes(':') ? <Link to={`/book/${key.split(':')[0]}/${key.split(':')[1]}`}><span className="jp">{lib.data?.find((b) => b.id === key.split(':')[0])?.title ?? key.split(':')[0]}</span> <span className="muted small">{key.split(':')[1]}</span></Link>
+                      : key === 'own' ? <Link to="/my-kanji">{t('own.title')}</Link>
+                      : key.includes(':') ? <Link to={`/${lib.data?.find((b) => b.id === key.split(':')[0])?.category === 'vocab' ? 'wordbook' : 'book'}/${key.split(':')[0]}/${key.split(':')[1]}`}><span className="jp">{lib.data?.find((b) => b.id === key.split(':')[0])?.title ?? key.split(':')[0]}</span> <span className="muted small">{key.split(':')[1]}</span></Link>
                       : key}</td>
                     <td className="small muted">{Object.entries(v.activities).map(([a, s]) => `${t(`activity.${a}` as never)}: ${fmt(s)}`).join(' · ')}</td>
                     <td style={{ textAlign: 'right' }}><b>{fmt(v.total)}</b></td>

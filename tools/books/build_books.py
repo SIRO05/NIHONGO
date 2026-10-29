@@ -87,7 +87,7 @@ def speech_segments(path: Path) -> list[list[float]]:
 
 
 def transcode(src: Path, dst: Path):
-    if not dst.exists():
+    if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime:  # new, or its source was made again
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(src), '-map', '0:a', '-ac', '1', '-ar', '24000',
                         '-c:a', 'libmp3lame', '-b:a', '56k', str(dst)], check=True)
     return speech_segments(dst)

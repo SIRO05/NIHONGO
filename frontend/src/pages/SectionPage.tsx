@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Icon } from '@/components/Icon';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { GuestHint } from '@/components/GuestHint';
 import { Loading } from '@/components/Loading';
@@ -66,7 +67,7 @@ export function SectionPage() {
           <div className="spacer" />
           {stats ? (
             <div className="card stat" style={{ padding: '10px 16px', minWidth: 190 }}>
-              <span>⏱ {t('section.time')}</span>
+              <span><Icon n="timer" /> {t('section.time')}</span>
               <b style={{ fontSize: 18 }}>{formatDuration(savedTime + timer.sessionSeconds, units)}</b>
               <span className="small">{t('section.timeSession')}: {clock(timer.sessionSeconds)} · {t(`activity.${ACTIVITY[tab]}`)}</span>
             </div>

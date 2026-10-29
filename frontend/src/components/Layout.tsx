@@ -10,6 +10,8 @@ import { SpeechNotice, VoiceSettings } from './AudioButton';
 import { ZoomControls } from './Zoom';
 import { PORTABLE } from '@/lib/portable';
 import { useAudioFixes } from '@/lib/audioFixes';
+import { useWordFixes } from '@/lib/wordFixes';
+import { Icon, IconText } from '@/components/Icon';
 
 const UI_LANGS: Lang[] = ['ja', 'en', 'ru', 'uz'];
 const TR_LANGS: TransLang[] = ['en', 'ru', 'uz'];
@@ -26,7 +28,7 @@ export function LangControls({ vertical = false }: { vertical?: boolean }) {
   const ui = (
     <select className="select inline small" title={t('settings.uiLang')} aria-label={t('settings.uiLang')} value={uiLang}
       onChange={(e) => { set({ uiLang: e.target.value as Lang }); updatePrefs({ ui_lang: e.target.value as Lang }).catch(() => {}); }}>
-      {UI_LANGS.map((l) => <option key={l} value={l}>🌐 {t(`lang.${l}`)}</option>)}
+      {UI_LANGS.map((l) => <option key={l} value={l}>{t(`lang.${l}`)}</option>)}
     </select>
   );
   const tr = (
@@ -88,22 +90,22 @@ function TimerClock() {
   const text = { counting: 'tc.counting', idle: 'tc.idle', stopped: 'tc.stopped', off: 'tc.off' }[timer.state] as TKey;
   return (
     <Dropdown title={`${t('tc.title')}: ${t(text)}`}
-      label={<span className={`timer-chip ${timer.state} ${waiting ? 'waiting' : ''}`}>⏱{timer.totalSeconds > 0 && <span className="timer-time"> {clock(timer.totalSeconds)}</span>}</span>}>
+      label={<span className={`timer-chip ${timer.state} ${waiting ? 'waiting' : ''}`}><Icon n="timer" />{timer.totalSeconds > 0 && <span className="timer-time"> {clock(timer.totalSeconds)}</span>}</span>}>
       <div className="stack" style={{ gap: 8, minWidth: 250, maxWidth: 300 }}>
-        <div className="dropdown-head"><b>{t('tc.title')}</b><span className="small muted">{t(text)}</span></div>
+        <div className="dropdown-head"><b>{t('tc.title')}</b><span className="small muted"><IconText text={t(text)} /></span></div>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <span className="small muted">{t('tc.session')}</span><b style={{ fontSize: 18 }}>{clock(timer.totalSeconds)}</b>
         </div>
         {manual && (
           <button className={`btn ${timer.running ? '' : 'primary'}`} onClick={() => timer.setRunning(!timer.running)}>
-            {timer.running ? t('tc.pause') : t('tc.start')}
+            <IconText text={timer.running ? t('tc.pause') : t('tc.start')} />
           </button>
         )}
         <div className="small muted">{t('tc.mode')}</div>
         {(['auto', 'manual'] as const).map((m) => (
           <label key={m} className="row small" style={{ gap: 6, alignItems: 'flex-start', flexWrap: 'nowrap', cursor: 'pointer' }}>
             <input type="radio" name="timer-mode" checked={timerMode === m} onChange={() => { set({ timerMode: m }); timer.setRunning(false); }} />
-            <span>{t(m === 'auto' ? 'tc.auto' : 'tc.manual')}</span>
+            <span><IconText text={t(m === 'auto' ? 'tc.auto' : 'tc.manual')} /></span>
           </label>
         ))}
         <div className="small muted">{t('tc.hint')}</div>
@@ -159,7 +161,7 @@ export function Layout() {
     else document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
   useEffect(() => { document.documentElement.lang = uiLang; }, [uiLang]);
-  useEffect(() => { void useAudioFixes.getState().load(); }, [user?.id]); // corrected sounds: for everyone + one's own
+  useEffect(() => { void useAudioFixes.getState().load(); void useWordFixes.getState().load(!!user); }, [user?.id]); // corrections: for everyone + one's own
   useEffect(() => { document.documentElement.style.setProperty('--ui-zoom', String(uiScale || 1)); }, [uiScale]);
 
   const links = NAV.map(([to, key]) => <NavLink key={to} to={to}>{t(key)}</NavLink>);
@@ -168,7 +170,7 @@ export function Layout() {
       <header className={`topbar ${compact ? 'compact' : ''}`} ref={headerRef}>
         <div className="topbar-inner" ref={innerRef}>
           <button className="btn ghost icon menu-btn" onClick={() => setOpen((o) => !o)} aria-label="menu" aria-expanded={open}>
-            {open ? '✕' : '☰'}
+            {open ? <Icon n="close" /> : <Icon n="menu" />}
           </button>
           <Link to="/" className="brand" ref={brandRef}><span className="brand-mark">日</span><span className="brand-name">{t('app.name')}</span></Link>
           <nav className={`nav ${open ? 'open' : ''}`}>{links}</nav>
@@ -177,24 +179,24 @@ export function Layout() {
           <div className="spacer" />
           <div className="top-actions" ref={rightRef}>
             <TimerClock />
-            <NavLink to="/search" className="btn ghost icon" title={t('nav.search')} aria-label={t('nav.search')}>🔍</NavLink>
+            <NavLink to="/search" className="btn ghost icon" title={t('nav.search')} aria-label={t('nav.search')}><Icon n="search" /></NavLink>
             <button className="btn ghost icon" title={t('settings.theme')} aria-label={t('settings.theme')}
-              onClick={() => set({ theme: isDark ? 'light' : 'dark' })}>{isDark ? '☀️' : '🌙'}</button>
+              onClick={() => set({ theme: isDark ? 'light' : 'dark' })}>{isDark ? <Icon n="sun" /> : <Icon n="moon" />}</button>
             <Dropdown title={`${t('settings.uiLang')} / ${t('settings.transLang')}`}
-              label={<span className="lang-badge">🌐 {uiLang.toUpperCase()}<span className="muted"> · 文A {transLang.toUpperCase()}</span></span>}>
+              label={<span className="lang-badge"><Icon n="globe" /> {uiLang.toUpperCase()}<span className="muted"> · 文A {transLang.toUpperCase()}</span></span>}>
               <LangControls vertical />
             </Dropdown>
             {user ? (
-              <Dropdown title={t('nav.profile')} label={<span className="user-badge">👤 <span className="user-name">{user.name}</span> ▾</span>}>
+              <Dropdown title={t('nav.profile')} label={<span className="user-badge"><Icon n="user" /> <span className="user-name">{user.name}</span> ▾</span>}>
                 <div className="stack" style={{ gap: 2 }}>
                   <div className="dropdown-head"><b>{user.name}</b><span className="small muted">{user.email} · {t(`role.${user.role}` as TKey)}</span></div>
-                  <Link className="dropdown-item" to="/profile">👤 {t('nav.profile')}</Link>
-                  <Link className="dropdown-item" to="/stats">⏱ {t('nav.stats')}</Link>
-                  <Link className="dropdown-item" to="/import">📥 {t('imp.import')}</Link>
-                  <Link className="dropdown-item" to="/recordings">🎙 {t('rec.title')}</Link>
-                  <Link className="dropdown-item" to="/fixes">🛠 {t('af.page')}</Link>
-                  {(user.role === 'teacher' || user.role === 'admin') && <Link className="dropdown-item" to="/teacher">🎓 {t('nav.teacher')}</Link>}
-                  {user.role === 'admin' && <Link className="dropdown-item" to="/admin">🛠 {t('nav.admin')}</Link>}
+                  <Link className="dropdown-item" to="/profile"><Icon n="user" /> {t('nav.profile')}</Link>
+                  <Link className="dropdown-item" to="/stats"><Icon n="timer" /> {t('nav.stats')}</Link>
+                  <Link className="dropdown-item" to="/import"><Icon n="download" /> {t('imp.import')}</Link>
+                  <Link className="dropdown-item" to="/recordings"><Icon n="mic" /> {t('rec.title')}</Link>
+                  <Link className="dropdown-item" to="/fixes"><Icon n="wrench" /> {t('af.page')}</Link>
+                  {(user.role === 'teacher' || user.role === 'admin') && <Link className="dropdown-item" to="/teacher"><Icon n="teacher" /> {t('nav.teacher')}</Link>}
+                  {user.role === 'admin' && <Link className="dropdown-item" to="/admin"><Icon n="wrench" /> {t('nav.admin')}</Link>}
                   <button className="dropdown-item" onClick={logout}>↩ {t('nav.logout')}</button>
                 </div>
               </Dropdown>

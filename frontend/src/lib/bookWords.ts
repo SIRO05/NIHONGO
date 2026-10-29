@@ -69,7 +69,7 @@ export function bookWords(book: Book, unit: Unit, index?: DictIndex): Word[] {
         ? { word: w.audio.word, example: w.audio.example, exampleApprox: w.audio.approx }
         : { word: clip(book, tracks, w, w.wt), example: clip(book, tracks, w, w.et) },
       hl: ex.ja.includes(w.w) ? w.w : undefined, fb: fb.length ? fb : undefined,
-      fix: { key: `book:${book.title}:${w.n}`, book: isImported(book.id) ? book.id : undefined, own: book.mine,
+      fix: { key: `book:${book.title}:${w.n}`, book: isImported(book.id) ? book.id : undefined, lib: isImported(book.id) ? undefined : book.id, own: book.mine,
         ...(w.audio ? {} : { word: piece(tracks, w, w.wt), example: piece(tracks, w, w.et) }) },
     };
   });

@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import ai, audio_check, ocr
+from .. import ai, audio_check, clips, ocr
 from ..config import get_settings
 from ..db import get_db
 from ..models import Group, GroupMember, ImportedBook, User
@@ -274,22 +274,10 @@ def get_file(book_id: str, path: str, user: User = Depends(file_user), db: Sessi
 
 @router.get('/{book_id}/clip/{path:path}')
 def get_clip(book_id: str, path: str, s: float, e: float, user: User = Depends(file_user), db: Session = Depends(get_db)):
-    """[s, e] of a track, cut exactly on the server (a word / example of a word book). A browser asked to play a piece
-    of a long mp3 (#t=s,e) seeks only roughly in variable-bitrate files: the word starts late or with the word before.
-    Cut once, then kept (c/)."""
+    """[s, e] of a track (or of tracks joined: «a/03-01.mp3+a/03-02.mp3»), cut exactly on the server (app/clips.py)."""
     b = _get(db, book_id, user)
-    f = books_dir() / b.id / path
-    if not path.startswith('a/') or not READ_PATH.match(path) or not f.is_file() or not 0 <= s < e or e - s > 120:
-        raise HTTPException(404, 'File not found')
-    out = books_dir() / b.id / 'c' / f'{Path(path).stem}_{s:.2f}_{e:.2f}.mp3'
-    if not out.is_file() or out.stat().st_mtime < f.stat().st_mtime:
-        out.parent.mkdir(exist_ok=True)
-        tmp = out.with_suffix('.part.mp3')
-        r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{s:.3f}', '-i', str(f), '-t', f'{e - s:.3f}', '-ac', '1',
-                            '-c:a', 'libmp3lame', '-b:a', '64k', str(tmp)], capture_output=True)
-        if r.returncode or not tmp.is_file():
-            raise HTTPException(500, 'Could not cut the clip')
-        tmp.replace(out)
+    root = books_dir() / b.id
+    out = clips.cut(clips.sources(root, path, lambda p: bool(READ_PATH.match(p))), s, e, root / 'c')
     return FileResponse(out, media_type='audio/mpeg', headers={'Cache-Control': 'private, max-age=604800'})
 
 

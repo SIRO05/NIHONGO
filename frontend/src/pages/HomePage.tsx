@@ -12,6 +12,7 @@ import { MODULES } from '@/modules/registry';
 import { TodayPanel } from '@/modules/textbooks/TodayPanel';
 import { useAuth } from '@/store/auth';
 import { useProgress } from '@/store/progress';
+import { Icon } from '@/components/Icon';
 
 const KANJI_BG: Record<string, string> = { N5: '言', N4: '話', N3: '語', N2: '彙', N1: '辞' };
 
@@ -126,7 +127,7 @@ function OwnCardsLink() {
   const t = useT();
   return (
     <Link to="/my-kanji" className="card row" style={{ gap: 14, padding: 14, textDecoration: 'none', color: 'inherit' }}>
-      <span className="jp" style={{ fontSize: 34 }}>✍</span>
+      <span className="jp" style={{ fontSize: 34 }}><Icon n="write" /></span>
       <div className="stack" style={{ gap: 2 }}>
         <b>{t('own.title')}</b>
         <span className="small muted">{t('own.linkHint')}</span>

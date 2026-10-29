@@ -18,16 +18,18 @@ export interface Word {
   hasKanji: boolean;
   tr: Record<TransLang, string>;
   ex: Record<'ja' | TransLang, string> & { kana?: string }; // kana: the example in kana, read exactly by the device voice
-  // '' = no file, the device voice reads it; audio/tts/… = Open JTalk (tools/build_tts.py); exampleApprox = read from kanji, unverified
+  // '' = no file, the device voice reads it; audio/tts/… = speech synthesis, VOICEVOX or Open JTalk (tools/build_tts.py); exampleApprox = read from kanji, unverified
   audio: { word: string; example: string; exampleApprox?: boolean };
   hl?: string; // how the word is written inside the example (conjugated form), for highlighting
   fb?: string[]; // texts shown in another language: "tr.uz:ru" = no Uzbek translation, Russian shown
   src?: { jmdict: number; tatoeba?: number };
   credit?: string; // who recorded the example, license
   amb?: boolean; // this spelling has several readings in JMdict (汚れ よごれ/けがれ): see modules/importer/cards.ts
+  orig?: Word; // the card before the corrections (lib/wordFixes.ts)
+  picture?: string; // the user's own picture of the meaning (lib/wordFixes.ts)
   // what its sounds are, for «⚑ Неверный звук» (lib/audioFixes.ts): «book:<title>:<n>» of a book's word (dictionary
   // words: «dict:<id>»), the imported book holding the track and the pieces of it played
-  fix?: { key: string; book?: string; own?: boolean; word?: { src: string; s: number; e: number }; example?: { src: string; s: number; e: number } };
+  fix?: { key: string; book?: string; lib?: string; own?: boolean; word?: { src: string; s: number; e: number }; example?: { src: string; s: number; e: number } };
 }
 
 export interface Section {

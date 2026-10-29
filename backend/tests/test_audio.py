@@ -79,3 +79,44 @@ def test_own_cards(client, make_user):
     assert client.get('/api/cards/own', headers=other).json() == []
     assert client.delete(f"/api/cards/own/{c['id']}", headers=me).json() == {'ok': True}
     assert len(client.get('/api/cards/own', headers=me).json()) == 2
+
+
+def test_text_fixes_pictures_and_review(client, make_user):
+    me, other = make_user('words@example.com'), make_user('words2@example.com')
+    t = 'dict:N5-w1:'.rstrip(':')
+    f = client.put('/api/words/fixes', headers=me, json={'target': t, 'field': 'tr.uz', 'value': 'men'}).json()
+    assert (f['scope'], f['value'], f['mine']) == ('user', 'men', True)
+    assert client.put('/api/words/fixes', headers=me, json={'target': t, 'field': 'xx', 'value': 'a'}).status_code == 422
+    assert client.put('/api/words/fixes', headers=me, json={'target': t, 'field': 'tr.uz', 'value': 'a', 'scope': 'global'}).status_code == 403
+    assert [x['value'] for x in client.get('/api/words/fixes', headers=me).json()] == ['men']
+    assert client.get('/api/words/fixes', headers=other).json() == []  # only in my account
+    # a text error sent for review: the admin fixes it for everyone (guests get it too)
+    flag = client.post('/api/audio/flags', headers=other, json={'target': t, 'field': 'ex.uz', 'proposed': 'Men talabaman.', 'label': '私'}).json()
+    assert (flag['field'], flag['proposed']) == ('ex.uz', 'Men talabaman.')
+    adm = admin(client)
+    g = client.put('/api/words/fixes', headers=adm, json={'target': t, 'field': 'ex.uz', 'value': 'Men talabaman.', 'scope': 'global', 'flag_id': flag['id']}).json()
+    assert any(x['id'] == g['id'] for x in client.get('/api/words/fixes').json())
+    assert all(x['id'] != flag['id'] for x in client.get('/api/audio/flags', headers=adm).json())
+    assert client.delete(f"/api/words/fixes/{f['id']}", headers=other).status_code == 404
+    assert client.delete(f"/api/words/fixes/{f['id']}", headers=me).json() == {'ok': True}
+    # a picture of the word: only mine, replaced, deleted for good
+    png = b'\x89PNG\r\n\x1a\n' + b'0' * 20
+    p = client.put(f'/api/words/pictures?target={t}', headers={**me, 'Content-Type': 'image/png'}, content=png).json()
+    assert client.get(p['url'].split('?')[0], headers=me).content == png
+    assert client.get(p['url'].split('?')[0], headers=other).status_code == 404
+    assert client.put(f'/api/words/pictures?target={t}', headers={**me, 'Content-Type': 'text/plain'}, content=b'x').status_code == 415
+    p2 = client.put(f'/api/words/pictures?target={t}', headers={**me, 'Content-Type': 'image/png'}, content=png + b'1').json()
+    assert p2['id'] == p['id'] and len(client.get('/api/words/pictures', headers=me).json()) == 1
+    assert client.delete(f"/api/words/pictures/{p['id']}", headers=me).json() == {'ok': True}
+    assert client.get('/api/words/pictures', headers=me).json() == []
+
+
+@pytest.mark.skipif(not shutil.which('ffmpeg'), reason='ffmpeg is not installed (it cuts the clips)')
+def test_joined_clip(client, make_user):
+    owner = make_user('joined@example.com')
+    bid = client.post('/api/imports', headers=owner, json={'title': 'draft'}).json()['id']
+    for n in ('01', '02'):
+        client.put(f'/api/imports/{bid}/files/a/{n}.mp3', headers=owner, content=_mp3(2))
+    r = client.get(f'/api/imports/{bid}/clip/a/01.mp3+a/02.mp3?s=1.5&e=3.5', headers=owner)
+    assert r.status_code == 200 and len(r.content) > 1000
+    assert client.get(f'/api/imports/{bid}/clip/a/01.mp3+../x?s=1&e=2', headers=owner).status_code == 404

@@ -7,6 +7,9 @@ import { readJSON, writeJSON } from '@/lib/storage';
 import { BOX, kanjiScore, matchStroke, loadStrokes, type KanjiStrokes, type Pt } from '@/lib/strokes';
 import type { Word } from '@/lib/types';
 import { useSettings } from '@/store/settings';
+import { useFixedWords } from '@/lib/wordFixes';
+import { recordWriting } from '@/lib/practice';
+import { Icon } from '@/components/Icon';
 
 /**
  * Kanji writing practice. A word's meaning + reading (or only its sound) is shown, and every kanji of it is written
@@ -22,8 +25,9 @@ const KEY = 'nihongo-writing';
 type Stats = Record<string, { p: number; best: number; t: number }>; // p = kanji written with ≥ 80 %
 const isKanji = (c: string) => /[一-鿿㐀-䶿々]/.test(c);
 
-export function Writing({ words }: { words: Word[] }) {
+export function Writing({ words: raw }: { words: Word[] }) {
   const t = useT();
+  const words = useFixedWords(raw);
   const transLang = useSettings((s) => s.transLang);
   const pool = useMemo(() => words.filter((w) => [...w.word].some(isKanji)), [words]);
   const [mode, setMode] = useState<Mode>('meaning');
@@ -36,7 +40,7 @@ export function Writing({ words }: { words: Word[] }) {
   if (!queue) {
     return (
       <div className="card stack" style={{ gap: 14, maxWidth: 560, margin: '0 auto' }}>
-        <h2 style={{ margin: 0 }}>✍ {t('wr.title')}</h2>
+        <h2 style={{ margin: 0 }}><Icon n="write" /> {t('wr.title')}</h2>
         <p className="muted" style={{ margin: 0 }}>{t('wr.intro')}</p>
         <div className="tabs" style={{ alignSelf: "flex-start", flexWrap: "wrap" }}>
           {(['meaning', 'audio'] as Mode[]).map((m) => (
@@ -44,7 +48,7 @@ export function Writing({ words }: { words: Word[] }) {
           ))}
         </div>
         <p className="small muted" style={{ margin: 0 }}>{t('wr.method')}</p>
-        <button className="btn primary" onClick={() => { setQueue(shuffle(pool)); setPos(0); setCi(0); setResults([]); }}>▶ {t('wr.start', { n: pool.length })}</button>
+        <button className="btn primary" onClick={() => { setQueue(shuffle(pool)); setPos(0); setCi(0); setResults([]); }}><Icon n="play" /> {t('wr.start', { n: pool.length })}</button>
       </div>
     );
   }
@@ -52,7 +56,7 @@ export function Writing({ words }: { words: Word[] }) {
     const avg = results.length ? Math.round(results.reduce((s, x) => s + x, 0) / results.length) : 0;
     return (
       <div className="empty">
-        <div style={{ fontSize: 44 }}>🎉</div>
+        <div style={{ fontSize: 44 }}><Icon n="party" /></div>
         <p>{t('wr.done', { n: results.length, avg })}</p>
         <button className="btn primary" onClick={() => setQueue(null)}>{t('cards.restart')}</button>
       </div>
@@ -78,10 +82,10 @@ export function Writing({ words }: { words: Word[] }) {
     <div className="stack" style={{ gap: 14, alignItems: 'center' }}>
       <div className="row" style={{ justifyContent: 'center' }}>
         <span className="chip gray">{t('cards.of', { i: pos + 1, n: queue.length })}</span>
-        <button className="btn sm ghost" onClick={() => setQueue(null)}>✕ {t('wr.stop')}</button>
+        <button className="btn sm ghost" onClick={() => setQueue(null)}><Icon n="close" /> {t('wr.stop')}</button>
       </div>
       <Prompt word={word} mode={mode} chars={chars} kanjiAt={kanjiAt} ci={ci} transLang={transLang} example={exampleFor(word, words)} />
-      <KanjiPad key={`${word.id}-${pos}-${ci}`} kanji={target} onPass={nextKanji} onLater={later} />
+      <KanjiPad key={`${word.id}-${pos}-${ci}`} kanji={target} mode={mode} onPass={nextKanji} onLater={later} />
     </div>
   );
 }
@@ -140,7 +144,7 @@ function Prompt({ word, mode, chars, kanjiAt, ci, transLang, example }: { word: 
   );
 }
 
-function KanjiPad({ kanji, onPass, onLater }: { kanji: string; onPass: (score: number) => void; onLater: () => void }) {
+function KanjiPad({ kanji, mode, onPass, onLater }: { kanji: string; mode: Mode; onPass: (score: number) => void; onLater: () => void }) {
   const t = useT();
   const [data, setData] = useState<KanjiStrokes | null | undefined>(undefined);
   const stats = readJSON<Stats>(KEY, {});
@@ -203,6 +207,7 @@ function KanjiPad({ kanji, onPass, onLater }: { kanji: string; onPass: (score: n
         const cur = s[kanji] ?? { p: 0, best: 0, t: 0 };
         s[kanji] = { p: cur.p + (final >= PASS ? 1 : 0), best: Math.max(cur.best, final), t: Date.now() };
         writeJSON(KEY, s);
+        recordWriting(mode, kanji, final); // the progress page: by mode, in the account
       }
     } else {
       setWrong(stroke);
@@ -241,9 +246,9 @@ function KanjiPad({ kanji, onPass, onLater }: { kanji: string; onPass: (score: n
         {msg || (finished ? (passed ? t('wr.passed', { s: score }) : t('wr.failed', { s: score, p: PASS })) : t(['wr.level0', 'wr.level1', 'wr.level2'][level] as 'wr.level0'))}
       </div>
       <div className="row" style={{ justifyContent: 'center' }}>
-        <button className="btn sm" onClick={() => { retry(); setDemo(true); }} disabled={demo}>▶ {t('wr.order')}</button>
+        <button className="btn sm" onClick={() => { retry(); setDemo(true); }} disabled={demo}><Icon n="play" /> {t('wr.order')}</button>
         {!passed && <button className="btn sm" onClick={retry} disabled={!done.length && !misses}>↺ {t('wr.again')}</button>}
-        {!passed && <button className="btn sm warn" onClick={onLater}>⏭ {t('wr.later')}</button>}
+        {!passed && <button className="btn sm warn" onClick={onLater}><Icon n="next" /> {t('wr.later')}</button>}
         {passed && <button className="btn primary" onClick={() => onPass(score)}>{t('wr.next')} →</button>}
       </div>
     </div>

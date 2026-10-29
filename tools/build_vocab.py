@@ -134,6 +134,22 @@ def load_fixes(path):
 FIX_FIELDS = ('seq', 'drop', 'word', 'en', 'ru', 'uz', 'example')
 
 
+def load_example_uz(path):
+    """tools/example_uz.tsv — Uzbek translations of the example sentences: Tatoeba id <TAB> Uzbek."""
+    out = {}
+    if not path.is_file():
+        return out
+    for n, line in enumerate(open(path, encoding='utf-8'), 1):
+        if not line.strip() or line.startswith('#'):
+            continue
+        parts = line.rstrip('\n').split('\t')
+        if len(parts) != 2 or not parts[0].isdigit() or not parts[1].strip():
+            die(f'{path}:{n}: ожидается «номер предложения Tatoeba<TAB>перевод»: {line!r}')
+        out[int(parts[0])] = parts[1].strip().replace('\u00ad', '')
+    log(f'Uzbek example translations: {len(out)} from {path.name}')
+    return out
+
+
 def load_jlpt(data, fixes):
     rows, no_id = [], []
     for lv in LEVELS:
@@ -550,6 +566,8 @@ def build(args):
         log(f'{lang} translations: {len(trans[lang])}')
     audio = load_audio(data / 'tatoeba' / 'jpn_sentences_with_audio.tsv.bz2', args.allow_nc)
 
+    ex_uz = load_example_uz(Path(__file__).with_name('example_uz.tsv'))
+
     def translation(sid, lang):
         found = [trans[lang][i] for i in links[lang].get(sid, []) if i in trans[lang]]
         return min(found, key=len) if found else ''
@@ -617,7 +635,7 @@ def build(args):
         if best:
             _, sid, sf, ja, en, ru = best
             used[sid] += 1
-            x['ex'] = {'sid': sid, 'hl': sf, 'ja': ja, 'en': en, 'ru': ru, 'uz': translation(sid, 'uzb')}
+            x['ex'] = {'sid': sid, 'hl': sf, 'ja': ja, 'en': en, 'ru': ru, 'uz': ex_uz.get(sid) or translation(sid, 'uzb')}
 
     # ── kana reading of every example, so the device voice reads it exactly (it can misread kanji: 行った)
     kana = example_kana(data / 'tatoeba' / 'jpn_indices.tar.bz2', {x['ex']['sid']: x['ex']['ja'] for x in words if 'ex' in x},
@@ -868,7 +886,7 @@ def write(levels, out):
           f'{100 * tot["uz"] / n:7.0f}% {100 * tot["exuz"] / n:6.0f}% {100 * tot["audio"] / n:8.0f}% {100 * tot["kana"] / max(1, tot["ex"]):7.0f}%')
     print('example   = has a Tatoeba sentence that contains the word (others show no example)')
     print('RU/UZ     = own translation; the rest shows EN/RU instead, marked on the site')
-    print('rec.audio = example recorded by a person (license allows reuse); the rest gets Open JTalk audio (tools/build_tts.py)')
+    print('rec.audio = example recorded by a person (license allows reuse); the rest gets synthesised audio: VOICEVOX if installed, else Open JTalk (tools/build_tts.py)')
     print('ex.exact  = examples with a checked kana reading (or a recording): spoken exactly; the rest is read from kanji')
     print('            and marked ≈ on the site. Words are always spoken from a reading checked against the dictionary.')
     print(f'\nГотово / done: {OUT}  ({time.time() - T0:.0f}s)')

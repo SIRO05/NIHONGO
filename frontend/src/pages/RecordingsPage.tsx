@@ -8,6 +8,7 @@ import {
 } from '@/lib/userAudio';
 import { useRecorder } from '@/hooks/useRecorder';
 import { useAuth } from '@/store/auth';
+import { Icon, IconText } from '@/components/Icon';
 
 /**
  * «Мои записи»: the user's own recordings, kept in the account on the server — uploaded files and voices recorded
@@ -48,7 +49,7 @@ export function RecordingsPage() {
 
   return (
     <div className="stack" style={{ gap: 14 }}>
-      <h1 style={{ margin: 0 }}>🎙 {t('rec.title')}</h1>
+      <h1 style={{ margin: 0 }}><Icon n="mic" /> {t('rec.title')}</h1>
       <p className="muted" style={{ margin: 0 }}>{t('rec.intro')}</p>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <label className="btn" style={{ cursor: 'pointer' }}>⬆ {t('af.upload')}
@@ -59,8 +60,8 @@ export function RecordingsPage() {
           }} />
         </label>
         {rec.supported && (rec.state === 'recording'
-          ? <button className="btn danger" onClick={() => void rec.stop().then((b) => b && add(b, `🎙 ${new Date().toLocaleString()}`))}>⏹ {t('af.stop')} {rec.seconds}s</button>
-          : <button className="btn" disabled={busy} onClick={() => void rec.start()}>🎙 {t('af.record')}</button>)}
+          ? <button className="btn danger" onClick={() => void rec.stop().then((b) => b && add(b, `🎙 ${new Date().toLocaleString()}`))}><Icon n="stop" /> {t('af.stop')} {rec.seconds}s</button>
+          : <button className="btn" disabled={busy} onClick={() => void rec.start()}><Icon n="mic" /> {t('af.record')}</button>)}
         <span className="small muted">{t('rec.used', { mb: (used / 2 ** 20).toFixed(1) })}</span>
       </div>
       {rec.state === 'denied' && <span className="small bad">{t('af.micDenied')}</span>}
@@ -75,13 +76,13 @@ export function RecordingsPage() {
                 void run(async () => { const n = await renameAudio(a.id, editing.label); setRows((r) => r!.map((x) => (x.id === a.id ? n : x))); setEditing(null); });
               }}>
                 <input className="input" autoFocus value={editing.label} maxLength={200} onChange={(e) => setEditing({ id: a.id, label: e.target.value })} style={{ flex: 1 }} />
-                <button className="btn sm primary">✓</button>
-                <button type="button" className="btn sm ghost" onClick={() => setEditing(null)}>✕</button>
+                <button className="btn sm primary"><Icon n="check" /></button>
+                <button type="button" className="btn sm ghost" onClick={() => setEditing(null)}><Icon n="close" /></button>
               </form>
             ) : (
               <>
-                <b style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{a.label || `#${a.id}`}</b>
-                <button className="btn sm ghost icon" title={t('rec.rename')} aria-label={t('rec.rename')} onClick={() => setEditing({ id: a.id, label: a.label })}>✎</button>
+                <b style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{a.label ? <IconText text={a.label} /> : `#${a.id}`}</b>
+                <button className="btn sm ghost icon" title={t('rec.rename')} aria-label={t('rec.rename')} onClick={() => setEditing({ id: a.id, label: a.label })}><Icon n="pencil" /></button>
               </>
             )}
           </div>
@@ -91,8 +92,8 @@ export function RecordingsPage() {
             <button className="btn sm" style={{ marginLeft: 'auto' }} disabled={busy} onClick={() => void run(async () => {
               const how = await shareAudio(a);
               if (how !== 'cancelled') setMsg({ ok: true, text: t(how === 'shared' ? 'rec.shared' : 'rec.saved') });
-            })}>📤 {t('rec.share')}</button>
-            <button className="btn sm danger" disabled={busy} onClick={() => setConfirm(a)}>🗑 {t('rec.delete')}</button>
+            })}><Icon n="upload" /> {t('rec.share')}</button>
+            <button className="btn sm danger" disabled={busy} onClick={() => setConfirm(a)}><Icon n="trash" /> {t('rec.delete')}</button>
           </div>
         </div>
       ))}
@@ -100,7 +101,7 @@ export function RecordingsPage() {
       {confirm && (
         <div className="modal-back" onClick={() => setConfirm(null)}>
           <div className="modal stack" style={{ gap: 10, width: 'min(420px, 100%)' }} onClick={(e) => e.stopPropagation()} role="alertdialog" aria-modal>
-            <b>🗑 {t('rec.confirmTitle')}</b>
+            <b><Icon n="trash" /> {t('rec.confirmTitle')}</b>
             <p style={{ margin: 0 }}>«{confirm.label || `#${confirm.id}`}» — {t('rec.confirmText')}</p>
             <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
               <button className="btn" onClick={() => setConfirm(null)}>{t('rec.cancel')}</button>
@@ -113,7 +114,7 @@ export function RecordingsPage() {
                   if (r.fixes_removed) void useAudioFixes.getState().load();
                   setMsg({ ok: true, text: t('rec.deleted', { n: r.fixes_removed }) });
                 });
-              }}>🗑 {t('rec.deleteForGood')}</button>
+              }}><Icon n="trash" /> {t('rec.deleteForGood')}</button>
             </div>
           </div>
         </div>

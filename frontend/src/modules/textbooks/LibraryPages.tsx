@@ -9,6 +9,7 @@ import { audioCheckStatus, patchImport, startAudioCheck, type AudioCheck } from 
 import { allUnits, bookAsset, CATEGORIES, invalidateLibrary, isSkill, LEVELS, SKILLS, sectionOf, useBook, useHiddenBooks, useLibrary, type Book, type BookSummary, type Skill } from '@/lib/books';
 import { useAuth } from '@/store/auth';
 import { useStudy, type LastVisit, type UnitState } from '@/store/studyState';
+import { Icon } from '@/components/Icon';
 
 function useBookProgress() {
   const items = useStudy((s) => s.items);
@@ -52,13 +53,13 @@ function BookCard({ b, hidden }: { b: BookSummary; hidden?: boolean }) {
 function SourceChip({ b }: { b: { source?: string; mine?: boolean; owner?: { name: string } } }) {
   const t = useT();
   if (b.source !== 'import') return null;
-  return <span className="chip warn">{b.mine ? `📥 ${t('imp.mine')}` : `🎓 ${t('imp.fromTeacher', { name: b.owner?.name ?? '' })}`}</span>;
+  return <span className="chip warn">{b.mine ? <><Icon n="download" /> {t('imp.mine')}</> : <><Icon n="teacher" /> {t('imp.fromTeacher', { name: b.owner?.name ?? '' })}</>}</span>;
 }
 
 /** «Import a textbook» — shown in every library section. */
 function ImportButton() {
   const t = useT();
-  return <Link to="/import" className="btn">📥 {t('imp.import')}</Link>;
+  return <Link to="/import" className="btn"><Icon n="download" /> {t('imp.import')}</Link>;
 }
 
 /** Library index without the books an admin has hidden (admins still see them, marked). */
@@ -88,7 +89,7 @@ function ContinueNotice() {
   if (!lastBook || !last) return null;
   return (
     <Link to={`/book/${last.book}/${last.unit}?skill=${last.skill}`} className="notice">
-      <span style={{ fontSize: 22 }}>▶</span>
+      <span style={{ fontSize: 22 }}><Icon n="play" /></span>
       <b>{t('lib.continue', { title: `${lastBook.title} · ${last.unit}` })}</b>
     </Link>
   );
@@ -112,8 +113,8 @@ export function LibraryPage() {
         </div>
         <div className="spacer" />
         <ImportButton />
-        <Link to="/method" className="btn">📘 {t('lib.method')}</Link>
-        <Link to="/review" className="btn primary">🔁 {t('nav.review')}</Link>
+        <Link to="/method" className="btn"><Icon n="book" /> {t('lib.method')}</Link>
+        <Link to="/review" className="btn primary"><Icon n="repeat" /> {t('nav.review')}</Link>
       </div>
       <div className="row">
         <div className="tabs">
@@ -128,7 +129,7 @@ export function LibraryPage() {
       {!ready ? <div className="empty">{error ? t('lib.missing') : t('common.loading')}</div>
         : books.length === 0 ? <div className="card empty">{t('lib.empty')}</div>
         : <div className="grid cols-2">{books.map((b) => <BookCard key={b.id} b={b} hidden={hiddenSet.has(b.id)} />)}</div>}
-      {skill === 'listening' && ready && <Link to="/library#exam" className="notice"><span style={{ fontSize: 22 }}>📝</span><span>{t('lib.listeningExam')}</span></Link>}
+      {skill === 'listening' && ready && <Link to="/library#exam" className="notice"><span style={{ fontSize: 22 }}><Icon n="file" /></span><span>{t('lib.listeningExam')}</span></Link>}
     </div>
   );
 }
@@ -228,8 +229,8 @@ export function BookPage() {
                   <div className="ja">{u.title}</div>
                   <div className="row small muted">
                     <span>{t('unit.pages', { a: u.pages[0], b: u.pages[1] })}</span>
-                    {u.tracks?.length ? <span>🎧 {u.tracks.length}</span> : null}
-                    {u.test?.length ? <span>📝 {t('test.count', { n: u.test.reduce((s2, x) => s2 + x.items.length, 0) })}</span> : null}
+                    {u.tracks?.length ? <span><Icon n="headphones" /> {u.tracks.length}</span> : null}
+                    {u.test?.length ? <span><Icon n="file" /> {t('test.count', { n: u.test.reduce((s2, x) => s2 + x.items.length, 0) })}</span> : null}
                   </div>
                 </Link>
               );
@@ -248,7 +249,7 @@ function ImportOwnerTools({ bookId, share }: { bookId: string; share?: 'private'
   const [shared, setShared] = useState(share === 'class');
   return (
     <div className="row" style={{ gap: 8 }}>
-      <Link to={`/import/edit/${bookId}`} className="btn sm">✏️ {t('imp.edit')}</Link>
+      <Link to={`/import/edit/${bookId}`} className="btn sm"><Icon n="pencil" /> {t('imp.edit')}</Link>
       <AudioCheckButton bookId={bookId} />
       {(role === 'teacher' || role === 'admin') && (
         <label className="row small" style={{ gap: 6 }} title={t('imp.shareHint')}>
@@ -256,7 +257,7 @@ function ImportOwnerTools({ bookId, share }: { bookId: string; share?: 'private'
             const v = e.target.checked;
             setShared(v);
             patchImport(bookId, { share: v ? 'class' : 'private' }).then(invalidateLibrary, () => setShared(!v));
-          }} /> 🎓 {t('imp.share')}
+          }} /> <Icon n="teacher" /> {t('imp.share')}
         </label>
       )}
     </div>
@@ -281,9 +282,9 @@ function AudioCheckButton({ bookId }: { bookId: string }) {
     <span className="row small" style={{ gap: 6 }}>
       <button className="btn sm" disabled={st?.state === 'running'} title={t('ac.hint')}
         onClick={() => { setErr(''); startAudioCheck(bookId).then(setSt, (e) => setErr(String(e?.message ?? e))); }}>
-        🤖 {st?.state === 'running' ? t(st.step === 'verify' ? 'ac.verifying' : st.step === 'cuts' ? 'ac.cuts' : st.step === 'tests' ? 'ac.tests' : 'ac.classifying') : t('ac.button')}
+        <Icon n="bot" /> {st?.state === 'running' ? t(st.step === 'verify' ? 'ac.verifying' : st.step === 'cuts' ? 'ac.cuts' : st.step === 'tests' ? 'ac.tests' : 'ac.classifying') : t('ac.button')}
       </button>
-      {st?.state === 'done' && <span className="muted">✓ {st.log?.join(' ')}</span>}
+      {st?.state === 'done' && <span className="muted"><Icon n="check" /> {st.log?.join(' ')}</span>}
       {(st?.state === 'error' || err) && <span className="error-text">{st?.error || err}</span>}
     </span>
   );
@@ -304,7 +305,7 @@ export function TestsPage() {
     <div className="stack" style={{ gap: 22 }}>
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <div>
-          <h1>📝 {t('nav.tests')}</h1>
+          <h1><Icon n="file" /> {t('nav.tests')}</h1>
           <p className="muted" style={{ margin: '6px 0 0' }}>{t('tests.desc')}</p>
         </div>
         <div className="spacer" />

@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { useT } from '@/i18n';
 import { audioUrl } from '@/lib/content';
 import { useSettings } from '@/store/settings';
 import { fixedUrl, useAudioFixes, type SoundFix } from '@/lib/audioFixes';
+import { Icon } from '@/components/Icon';
 
 const SoundFixDialog = lazy(() => import('./SoundFixDialog'));
 
@@ -121,7 +122,7 @@ export function playSound({ path, url, text, fix }: Sound): Promise<void> {
   });
 }
 
-export function AudioButton({ sound, label, onClickCapture, flag = true }: { sound: Sound; label: string; onClickCapture?: () => void; flag?: boolean }) {
+export function AudioButton({ sound, label, onClickCapture, flag = true }: { sound: Sound; label: ReactNode; onClickCapture?: () => void; flag?: boolean }) {
   const t = useT();
   const [playing, setPlaying] = useState(false);
   const [fixing, setFixing] = useState(false);
@@ -142,17 +143,15 @@ export function AudioButton({ sound, label, onClickCapture, flag = true }: { sou
         void playSound(sound).then(() => alive.current && setPlaying(false));
       }}
     >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-        <path d="M3 10v4h4l5 4V6L7 10H3zm13.5 2A4.5 4.5 0 0 0 14 8v8a4.47 4.47 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z" />
-      </svg>
+      <Icon n="sound" />
       {label}
       {approx && <sup className="tts-approx" aria-label={t('tts.approx')}>≈</sup>}
-      {fixed && <sup className="tts-approx" title={t(fixed.scope === 'global' ? 'af.fixedAll' : 'af.fixedMine')}>✓</sup>}
+      {fixed && <sup className="tts-approx" title={t(fixed.scope === 'global' ? 'af.fixedAll' : 'af.fixedMine')}><Icon n="check" /></sup>}
     </button>
     {/* «⚑ Неверный звук»: sent for review, or fixed by the user for themselves */}
     {flag && sound.fix && (
       <button type="button" className="audio-flag" title={t('af.flag')} aria-label={t('af.flag')}
-        onClick={(e) => { e.stopPropagation(); setFixing(true); }}>⚑</button>
+        onClick={(e) => { e.stopPropagation(); setFixing(true); }}><Icon n="flag" /></button>
     )}
     {fixing && sound.fix && (
       <Suspense fallback={null}><SoundFixDialog sound={sound} onClose={() => setFixing(false)} /></Suspense>
@@ -168,7 +167,7 @@ export function SpeechNotice() {
   if (!notice) return null;
   return (
     <div className="speech-notice card" role="alert">
-      <b>🔇 {t(notice === 'noVoice' ? 'tts.noVoiceTitle' : 'tts.noSpeechTitle')}</b>
+      <b><Icon n="mute" /> {t(notice === 'noVoice' ? 'tts.noVoiceTitle' : 'tts.noSpeechTitle')}</b>
       <p className="small" style={{ margin: '6px 0', whiteSpace: 'pre-line' }}>{t(notice === 'noVoice' ? 'tts.noVoice' : 'tts.noSpeech')}</p>
       <button className="btn sm" onClick={() => show(null)}>OK</button>
     </div>
@@ -189,7 +188,7 @@ export function VoiceSettings() {
   }, []);
   return (
     <div className="stack small" style={{ gap: 6 }}>
-      <span>🔊 {t('tts.voice')}</span>
+      <span><Icon n="sound" /> {t('tts.voice')}</span>
       {voices.length ? (
         <select className="select inline small" value={voiceURI} onChange={(e) => set({ voiceURI: e.target.value })}>
           <option value="">{t('tts.voiceAuto')}</option>
@@ -202,7 +201,7 @@ export function VoiceSettings() {
         <span style={{ width: 44 }}>×{fileRate(speechRate).toFixed(2)}</span>
       </label>
       {/* «話す速さは、このようになります» — "the speech will be this fast", a recorded file (works without a Japanese voice) */}
-      <button className="btn sm" onClick={() => void playSound({ url: `${import.meta.env.BASE_URL}voice-test.mp3`, text: 'はなすはやさは、このようになります。' })}>▶ {t('tts.test')}</button>
+      <button className="btn sm" onClick={() => void playSound({ url: `${import.meta.env.BASE_URL}voice-test.mp3`, text: 'はなすはやさは、このようになります。' })}><Icon n="play" /> {t('tts.test')}</button>
       <span className="small muted jp">話す速さは、このようになります。</span>
     </div>
   );

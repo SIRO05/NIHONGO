@@ -1227,7 +1227,7 @@
 1049180	uz	qahva, kofe	コーヒー
 1050390	uz	stakan	コップ
 1050590	uz	nusxa, kseroks nusxa	コピー
-1061520	uz	ko‘ylak	シャツ
+1061520	uz	ko‘ylak; mayka	シャツ
 1061820	uz	dush	シャワー
 1067470	uz	yubka	スカート
 1070790	uz	isitgich, pech	ストーブ
@@ -1348,7 +1348,7 @@
 1207610	uz	osmoq; taqmoq (ko‘zoynak); qo‘ng‘iroq qilmoq	掛ける
 1208910	uz	sumka, portfel	鞄
 1210360	uz	sovuq (havo)	寒い
-1213170	uz	kandzi, iyerogli	漢字
+1213170	uz	kandzi, iyeroglif	漢字
 1213400	uz	shirin	甘い
 1218380	uz	xavfli	危ない
 1219960	uz	nechta; necha yosh	いくつ
@@ -1388,7 +1388,7 @@
 1254760	uz	ajoyib; yetarli, bo‘ldi	結構
 1254790	uz	nikoh, uylanish, turmushga chiqish	結婚
 1255890	uz	dushanba	月曜日
-1257240	uz	yoqtirmaslik	嫌い
+1257240	uz	yoqmaydigan, yomon ko‘riladigan	嫌い
 1257540	uz	bino	建物
 1258330	uz	it	犬
 1259210	uz	ko‘rsatmoq	見せる
@@ -1407,13 +1407,13 @@
 1269060	uz	tushdan oldin	午前
 1269320	uz	keyin; orqa	後
 1269410	uz	orqa, orqasida	後ろ
-1270590	uz	guruch oshi; ovqat	御飯
+1270590	uz	pishgan guruch; ovqat	御飯
 1272500	uz	politsiya posti (koban)	交番
 1273270	uz	bog‘, park	公園
 1275320	uz	qalin	厚い
 1275640	uz	og‘iz	口
 1277140	uz	narigi tomon; u yerda	向こう
-1277450	uz	yoqtirmoq, sevimli	好き
+1277450	uz	yoqadigan, sevimli	好き
 1278410	uz	keng	広い
 1280770	uz	qora choy	紅茶
 1282790	uz	yog‘moq (yomg‘ir, qor)	降る
@@ -1562,7 +1562,7 @@
 1412640	uz	oshxona	台所
 1412890	uz	katta	大きな
 1413240	uz	universitet	大学
-1413660	uz	juda yoqtirmoq	大好き
+1413660	uz	juda yoqadigan, eng sevimli	大好き
 1413890	uz	elchixona	大使館
 1414150	uz	hammasi joyida; xavotir olmang	大丈夫
 1414170	uz	katta yoshli odam	大人
@@ -1596,7 +1596,7 @@
 1429750	uz	uzun; uzoq	長い
 1430250	uz	qush; tovuq go‘shti	鳥
 1430620	uz	darhol	すぐに
-1432680	uz	og‘riq, og‘riyapti	痛い
+1432680	uz	og‘riydigan; og‘riyapti	痛い
 1434180	uz	past	低い
 1436130	uz	hovli, bog‘	庭
 1436560	uz	yopilmoq	閉まる
@@ -1643,7 +1643,7 @@
 1476960	uz	sabzavot do‘koni	八百屋
 1478750	uz	yarim	半
 1479890	uz	yarim	半分
-1481920	uz	shovqinli; zerikarli (bezovta qiluvchi)	煩い
+1481920	uz	shovqinli; jonga tegadigan, bezovta qiluvchi	煩い
 1482110	uz	kechqurun	晩
 1482290	uz	raqam	番号
 1483185	uz	u tomon, u yer	あちら
@@ -1711,7 +1711,7 @@
 1546020	uz	kiyim (yevropacha)	洋服
 1546590	uz	otkritka	葉書
 1546640	uz	kerak bo‘lmoq	要る
-1547330	uz	istamoq, xohlamoq	欲しい
+1547330	uz	kerakli, istalgan (…ni xohlayman)	欲しい
 1547450	uz	cho‘milmoq (dushda)	あびる
 1547720	uz	kelmoq	来る
 1547900	uz	kelasi oy	来月
@@ -1733,7 +1733,7 @@
 1560670	uz	yo‘lak, koridor	廊下
 1561470	uz	oyning oltinchi kuni; olti kun	六日
 1562350	uz	gapirmoq, so‘zlamoq	話す
-1576050	uz	o‘tgan kuni (kecha oldin)	一昨日
+1576050	uz	o‘tgan kuni (kechadan oldingi kun)	一昨日
 1576060	uz	o‘tgan yildan oldingi yil	一昨年
 1576150	uz	bir kishi; yolg‘iz	一人
 1576260	uz	bir kun; kun bo‘yi	一日
@@ -2167,7 +2167,7 @@
 1372980	uz	matematika	数学
 1373860	uz	dunyo	世界
 1374300	uz	g‘amxo‘rlik, yordam	世話
-1374530	uz	albatta, albatta-da	ぜひ
+1374530	uz	albatta, nima bo‘lsa ham	ぜひ
 1374550	uz	ajoyib; dahshatli	凄い
 1375620	uz	iloji boricha	なるべく
 1375820	uz	ha, tushunarli	なるほど
@@ -2223,7 +2223,7 @@
 1420410	uz	xabar bermoq	知らせる
 1421210	uz	zilzila	地震
 1421540	uz	geografiya	地理
-1421630	uz	uyatli	恥ずかしい
+1421630	uz	uyalmoq; uyatli	恥ずかしい
 1421900	uz	qilmoq (kamtarona)	致す
 1423240	uz	kimono; kiyim	着物
 1423650	uz	o‘rta maktab	中学校
@@ -2369,7 +2369,7 @@
 1550140	uz	sabab	理由
 1550190	uz	orqa tomon, ters tomon	裏
 1551530	uz	tik qo‘ymoq; tuzmoq (reja)	立てる
-1552760	uz	uyda yo‘qlik	留守
+1552760	uz	uyda yo‘q bo‘lish	留守
 1553130	uz	riokan (yapon mehmonxonasi)	旅館
 1554010	uz	ikkalasi	両方
 1554820	uz	kuch	力
@@ -2385,7 +2385,7 @@
 1576250	uz	bir marta	一度
 1576900	uz	ovoz, tovush	音
 1578700	uz	zavod, fabrika	工場
-1579720	uz	yolg‘iz, zerikarli	寂しい
+1579720	uz	yolg‘iz, ma’yus; huvillagan	寂しい
 1581710	uz	kunduzi	昼間
 1582200	uz	yo‘lda; o‘rtasida	途中
 1584060	uz	o‘ramoq	包む
@@ -2428,7 +2428,7 @@
 1599800	uz	ikki qavatli uy	二階建て
 1600160	uz	narx	ねだん
 1600280	uz	tomoq	喉
-1600470	uz	o‘tirib almashmoq (transportda)	乗り換える
+1600470	uz	boshqa transportga o‘tmoq	乗り換える
 1600530	uz	transport vositasi	乗り物
 1601650	uz	tortma (javon)	引き出し
 1601660	uz	tortib chiqarmoq; yechib olmoq (pul)	引き出す
@@ -2921,7 +2921,7 @@
 1253310	uz	pyesa, drama	劇
 1253410	uz	teatr	劇場
 1253570	uz	otmoq (quroldan)	撃つ
-1253920	uz	yetishmaslik; uchmoq (cheti)	欠ける
+1253920	uz	kam bo‘lmoq, yetishmaslik; o‘pirilmoq (cheti)	欠ける
 1253950	uz	nuqson	欠陥
 1254020	uz	qatnashmaslik	欠席
 1254050	uz	kamchilik	欠点
@@ -3155,7 +3155,7 @@
 1332130	uz	tuzatish	修正
 1332400	uz	ta’mirlash	修理
 1332760	uz	tugatmoq	終える
-1333150	uz	sassiq	臭い
+1333150	uz	sassiq; shubhali	臭い
 1333450	uz	hafta	週
 1333500	uz	hafta (davomida)	週間
 1333730	uz	guruh, jamoa	集団
@@ -3412,7 +3412,7 @@
 1410660	uz	dangasalik qilmoq	怠ける
 1410760	uz	ataylab	わざと
 1410780	uz	munosabat, xulq	態度
-1410800	uz	yoqimli ishtaha (ovqat oldidan)	いただきます
+1410800	uz	ovqat oldidan aytiladigan minnatdorchilik so‘zi	いただきます
 1410930	uz	turib qolish (bir joyda)	滞在
 1411070	uz	xalta, qop	袋
 1411110	uz	qarz berish	貸し
@@ -3424,7 +3424,7 @@
 1412880	uz	juda, ko‘p	大いに
 1412960	uz	katta, jiddiy	大した
 1413140	uz	uy egasi (ijaraga beruvchi)	大家
-1413180	uz	katta yig‘ilish, s’ezd	大会
+1413180	uz	katta yig‘ilish, qurultoy; musobaqa	大会
 1413330	uz	atmosfera	大気
 1413880	uz	elchi	大使
 1414160	uz	vazir	大臣
@@ -3568,7 +3568,7 @@
 1455850	uz	bo‘ydoq, turmush qurmagan	独身
 1456010	uz	o‘ziga xos	独特
 1456040	uz	mustaqillik	独立
-1456130	uz	o‘qish; o‘qilishi (iyerogli)	読み
+1456130	uz	o‘qish; o‘qilishi (iyeroglifning)	読み
 1456420	uz	kitob o‘qish	読書
 1457040	uz	to‘satdan	突然
 1457200	uz	yetib bormoq; yetmoq	届く
@@ -3635,7 +3635,7 @@
 1481630	uz	jinoyatchi	犯人
 1481800	uz	sotuv	販売
 1481890	uz	doira, chegara	範囲
-1482010	uz	ovqat; guruch oshi	飯
+1482010	uz	ovqat; pishgan guruch	飯
 1482990	uz	inkor	否定
 1483200	uz	qayg‘urmoq	悲しむ
 1483280	uz	fojia	悲劇
@@ -3703,7 +3703,7 @@
 1502550	uz	narsalar, ishlar	物事
 1502560	uz	modda; materiya	物質
 1502790	uz	fizika	物理
-1502850	uz	foiz (o‘ndan bir); ulush	分
+1502850	uz	o‘ndan bir (ulush); bir foiz	分
 1502860	uz	qism, ulush	分
 1503000	uz	bo‘lmoq, ajratmoq	分ける
 1503870	uz	tahlil	分析
@@ -4809,7 +4809,7 @@
 1329770	uz	qabul qilish; kvitansiya	受取
 1330090	uz	telefon go‘shagi	受話器
 1330240	uz	umr davomiyligi	寿命
-1331300	uz	atrof-muhit, atrofdagi hudud	周辺
+1331300	uz	atrof, tevarak, atrofdagi hudud	周辺
 1331780	uz	lavozimga kirishish	就任
 1332170	uz	ta’mirlash	修繕
 1332950	uz	oxirgi bekat	終点
@@ -7302,7 +7302,7 @@
 1360500	uz	niyat, munosabat	心掛け
 1360610	uz	yodda tutmoq, intilmoq	心掛ける
 1360640	uz	dalda beruvchi	心強い
-1360680	uz	yolg‘iz, nochor	心細い
+1360680	uz	ko‘ngli g‘ash, xavotirli, nochor	心細い
 1360720	uz	ko‘ngil holati	心情
 1360820	uz	his, kayfiyat	心地
 1360840	uz	birga o‘z joniga qasd qilish	心中
@@ -8619,7 +8619,7 @@
 1585050	uz	kelish (tashrif)	来場
 1585070	uz	to‘kilgan barglar	落ち葉
 1585360	uz	qiyshaymoq	歪む
-1585440	uz	o‘g‘il (meniki)	伜
+1585440	uz	o‘g‘lim (kamtarona)	伜
 1585820	uz	(ko‘zni) yummoq	瞑る
 1587030	uz	bahona, uzr	言い訳
 1587070	uz	foydalanmoq; tirik qoldirmoq	生かす

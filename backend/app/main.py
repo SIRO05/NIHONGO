@@ -7,15 +7,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 
 from .config import BACKEND_DIR, get_settings
-from .db import Base, SessionLocal, engine
+from .db import Base, SessionLocal, add_missing_columns, engine
 from .legacy_ids import migrate_progress
 from .models import User
-from .routers import admin, audio, auth, cards, groups, imports, library, state, study
+from .routers import admin, audio, auth, cards, groups, imports, library, state, study, words
 from .security import hash_password
 
 
 def init_db():
     Base.metadata.create_all(engine)
+    add_missing_columns(engine)  # new fields of older databases
     s = get_settings()
     if s.secret_key in ('change-me', 'change-me-in-production') or len(s.secret_key) < 32:
         logging.getLogger('uvicorn.error').warning('NIHONGO_SECRET_KEY is weak or default — set a long random value in backend/.env')
@@ -39,7 +40,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title='Nihongo API', version='0.1.0', lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins, allow_credentials=True,
                        allow_methods=['*'], allow_headers=['*'])
-    for r in (auth.router, study.router, state.router, groups.router, admin.router, library.router, imports.router, audio.router, cards.router):
+    for r in (auth.router, study.router, state.router, groups.router, admin.router, library.router, imports.router, audio.router, cards.router, words.router):
         app.include_router(r, prefix='/api')
 
     @app.get('/api/health')

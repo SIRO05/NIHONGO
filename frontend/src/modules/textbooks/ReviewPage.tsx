@@ -8,6 +8,7 @@ import { useT, type TKey } from '@/i18n';
 import { bookAsset, pageUrl, SKILLS, type Skill } from '@/lib/books';
 import { formatInterval, previewIntervals, type Grade } from '@/lib/fsrs';
 import { dueCards, useStudy, type Card } from '@/store/studyState';
+import { Icon, IconText } from '@/components/Icon';
 
 /** Spaced-repetition session over all cards (grammar, sentences, mistakes, audio) — interleaved across books. */
 export function ReviewPage() {
@@ -59,7 +60,7 @@ export function ReviewPage() {
       {cards.length === 0 ? <div className="card empty">{t('review.empty')}</div>
         : !card ? (
           <div className="card empty">
-            <div style={{ fontSize: 40 }}>🎉</div>
+            <div style={{ fontSize: 40 }}><Icon n="party" /></div>
             <p>{t('review.none')}</p>
             {nextDue !== null && <p className="small">{t('review.next', { t: formatInterval(Math.max(60_000, nextDue), iu) })}</p>}
           </div>
@@ -73,7 +74,7 @@ export function ReviewPage() {
                 <div className="spacer" />
                 <Link to={`/book/${card.ref.book}/${card.ref.unit}${card.ref.skill ? `?skill=${card.ref.skill}` : ''}`}>{t('review.open')} →</Link>
               </div>
-              <div className="review-front jp">{card.front}</div>
+              <div className="review-front jp"><IconText text={card.front} /></div>
               {card.type !== 'audio' && textSound(card.front, card.reading) && (
                 <div className="row" style={{ justifyContent: 'center' }}><AudioButton sound={textSound(card.front, card.reading)!} label="" /></div>
               )}
@@ -84,7 +85,7 @@ export function ReviewPage() {
                 <div className="stack" style={{ gap: 10 }}>
                   <hr />
                   {card.back && <div className="review-back jp">{card.back}</div>}
-                  {card.example && <div className="row jp muted" style={{ justifyContent: 'center' }}>✎ {card.example}
+                  {card.example && <div className="row jp muted" style={{ justifyContent: 'center' }}><Icon n="pencil" /> {card.example}
                     {textSound(card.example) && <AudioButton sound={textSound(card.example)!} label="" />}</div>}
                   {(card.type === 'mistake' || card.type === 'grammar') && card.ref.page && (
                     <button className="review-page-btn" onClick={() => setViewer(card.ref.page!)} title={t('zoom.full')}>

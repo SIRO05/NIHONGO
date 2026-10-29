@@ -153,13 +153,13 @@ class SynthIn(BaseModel):
 
 @router.post('/synth')
 def synthesise(data: SynthIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """The text synthesised again (Open JTalk, read as its kana) and kept as a recording of the user."""
+    """The text synthesised again (VOICEVOX when installed, else Open JTalk; read as its kana), kept as a recording."""
     if not PY.is_file():
         raise HTTPException(501, 'Synthesis is not installed on this server (.work/venv with pyopenjtalk)')
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / 'say.mp3'
         r = subprocess.run([str(PY), '-I', 'tools/say.py', data.text, data.kana, str(out)], cwd=ROOT,
-                           capture_output=True, text=True, timeout=120)
+                           capture_output=True, text=True, timeout=180)  # the first call starts VOICEVOX
         if r.returncode or not out.is_file():
             raise HTTPException(500, 'Synthesis failed')
         a = save_upload(db, user, out.read_bytes(), 'audio/mpeg', data.label or f'🤖 {data.text}')
@@ -192,6 +192,13 @@ def find_clip(data: FindIn, user: User = Depends(current_user), db: Session = De
 
 
 # ---------------------------------------------------------------- corrections
+def clip_src_ok(src: str) -> bool:
+    """A track of a book (a/…), or several joined in order (a/03-01.mp3+a/03-02.mp3: a 聴解 question with its
+    neighbours, cut again where the user says)."""
+    parts = src.split('+')
+    return 0 < len(parts) <= 4 and all(p.startswith('a/') and '..' not in p and '/' not in p[2:] for p in parts)
+
+
 def _fix_out(f: AudioFix) -> dict:
     return {'id': f.id, 'target': f.target, 'scope': f.scope, 'kind': f.kind, 'src': f.src, 'start': f.start,
             'end': f.end, 'label': f.label, 'audio': f'/api/audio/mine/{f.audio_id}/file' if f.audio_id else None,
@@ -216,11 +223,11 @@ def _can_fix_for_all(db: Session, user: User, target: str, book_id: str) -> bool
     """The admin and the teachers fix any sound for everyone; the owner of an imported book its words."""
     if is_staff(user):
         return True
-    if not target.startswith('book:') or not book_id:
+    if not target.startswith(('book:', 'track:')) or not book_id:
         return False
     b = db.get(ImportedBook, book_id)
     titles = {t for t in (b.title, json.loads(b.meta or '{}').get('title', '')) if t} if b else set()
-    return bool(b) and b.owner_id == user.id and any(target.startswith(f'book:{t}:') for t in titles)
+    return bool(b) and b.owner_id == user.id and any(target.startswith(f'{k}:{t}:') for t in titles for k in ('book', 'track'))
 
 
 class FixIn(BaseModel):
@@ -240,7 +247,7 @@ class FixIn(BaseModel):
 def save_fix(data: FixIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if data.scope == 'global' and not _can_fix_for_all(db, user, data.target, data.book_id):
         raise HTTPException(403, 'Only the admin, a teacher or the book’s owner fixes a sound for everyone')
-    if data.kind == 'clip' and (data.end - data.start <= 0.05 or data.end - data.start > 120 or not data.src.startswith('a/')):
+    if data.kind == 'clip' and (data.end - data.start <= 0.05 or data.end - data.start > 1800 or not clip_src_ok(data.src)):
         raise HTTPException(400, 'Wrong bounds of the clip')
     if data.kind == 'file':
         a = db.get(UserAudio, data.audio_id or 0)
@@ -288,18 +295,21 @@ class FlagIn(BaseModel):
     start: float = 0
     end: float = 0
     note: str = Field('', max_length=500)
+    field: str = Field('', pattern=r'^(|word|reading|tr\.(ru|uz|en)|ex\.(ja|kana|ru|uz|en)|track)$')
+    proposed: str = Field('', max_length=2000)
 
 
 def _flag_out(f: AudioFlag) -> dict:
     return {'id': f.id, 'target': f.target, 'book_id': f.book_id, 'label': f.label, 'reading': f.reading,
             'sound': f.sound, 'src': f.src, 'start': f.start, 'end': f.end, 'note': f.note, 'status': f.status,
+            'field': f.field or '', 'proposed': f.proposed or '',
             'created_at': f.created_at, 'user': {'id': f.user.id, 'name': f.user.name}}
 
 
 @router.post('/flags')
 def send_flag(data: FlagIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    same = db.scalar(select(AudioFlag).where(AudioFlag.target == data.target, AudioFlag.user_id == user.id,
-                                             AudioFlag.status == 'open'))
+    same = db.scalar(select(AudioFlag).where(AudioFlag.target == data.target, AudioFlag.field == data.field,
+                                             AudioFlag.user_id == user.id, AudioFlag.status == 'open'))
     f = same or AudioFlag(user_id=user.id)
     for k, v in data.model_dump().items():
         setattr(f, k, v)

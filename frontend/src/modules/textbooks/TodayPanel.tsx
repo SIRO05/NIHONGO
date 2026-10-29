@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useT } from '@/i18n';
 import { useLibrary } from '@/lib/books';
 import { dueCards, useStudy, type Card, type LastVisit } from '@/store/studyState';
+import { Icon } from '@/components/Icon';
 
 /** "Today" block for the home page: due reviews and the lesson to continue. */
 export function TodayPanel() {
@@ -27,7 +28,7 @@ export function TodayPanel() {
       </Link>
       {lastBook && last ? (
         <Link to={`/book/${last.book}/${last.unit}?skill=${last.skill}`} className="card sec-card row" style={{ flexWrap: 'nowrap' }}>
-          <div className="brand-mark" style={{ width: 46, height: 46, fontSize: 22 }}>▶</div>
+          <div className="brand-mark" style={{ width: 46, height: 46, fontSize: 22 }}><Icon n="play" /></div>
           <div className="stack" style={{ gap: 2, minWidth: 0 }}>
             <b>{t('lib.continue', { title: '' }).replace(/[:：]\s*$/, '')}</b>
             <span className="small muted jp">{lastBook.title} · {last.unit}</span>
@@ -35,7 +36,7 @@ export function TodayPanel() {
         </Link>
       ) : (
         <Link to="/method" className="card sec-card row" style={{ flexWrap: 'nowrap' }}>
-          <div className="brand-mark" style={{ width: 46, height: 46, fontSize: 22 }}>📘</div>
+          <div className="brand-mark" style={{ width: 46, height: 46, fontSize: 22 }}><Icon n="book" /></div>
           <div className="stack" style={{ gap: 2 }}>
             <b>{t('method.title')}</b>
             <span className="small muted">{t('lib.method')}</span>

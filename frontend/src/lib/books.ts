@@ -1,3 +1,4 @@
+import type { SoundFix } from './audioFixes';
 import { useEffect, useState } from 'react';
 import { api, API_BASE, getToken } from './api';
 import { BUILTIN_BOOKS } from './builtinBooks';
@@ -28,6 +29,7 @@ export interface Track {
   segments: [number, number][]; // phrases (speech between pauses)
   page?: number | null; // book page where the task with this track is
   script?: string; // transcript
+  orig?: { file: string; s: number; e: number }; // cut from this recording, seconds (tools/jlpt_samples.py)
   scriptPage?: number; // book page with the (scanned) transcript, when there is no text
 }
 
@@ -199,3 +201,33 @@ export const useBook = (id: string | undefined, ver = 0) => useAsync(() => (id ?
 export const allUnits = (book: Book) => book.groups.flatMap((g) => g.units);
 export const findUnit = (book: Book, unitId: string) => allUnits(book).find((u) => u.id === unitId);
 export const unitPages = (u: Unit) => Array.from({ length: u.pages[1] - u.pages[0] + 1 }, (_, i) => u.pages[0] + i);
+
+/** What a track is, for «⚑» and its corrections: key «track:<book title>:<track id>» (by the title — it holds for
+ *  every copy of the book and after a new import), and the piece of the recording it is: a 聴解 question with the
+ *  tracks just before and after it (pieces of one recording), so its bounds can be moved across them. `where` says
+ *  where it was cut from: the original recording (track.orig) or, for pieces of one recording, its time in it. */
+export function trackFix(book: Book, track: Track): { fix: SoundFix; where: { file: string; s: number; e: number } | null } {
+  const all = allUnits(book).flatMap((u) => u.tracks ?? []);
+  const i = all.findIndex((x) => x.id === track.id);
+  const piece = (x?: Track) => !!x && x.kind === track.kind && /^\d+-\d+$/.test(x.id) && x.duration > 0;
+  const split = /^\d+-\d+$/.test(track.id) && track.duration > 0;
+  const prev = split && piece(all[i - 1]) ? all[i - 1] : undefined;
+  const next = split && piece(all[i + 1]) ? all[i + 1] : undefined;
+  const files = [prev?.file, track.file, next?.file].filter(Boolean).join('+');
+  const s = prev?.duration ?? 0;
+  const imported = isImported(book.id);
+  let where: { file: string; s: number; e: number } | null = track.orig ?? null;
+  if (!where && split) { // the time in the whole recording: the pieces before it, one after another
+    let at = 0;
+    for (let k = i - 1; k >= 0 && piece(all[k]); k--) at += all[k].duration;
+    where = { file: '', s: at, e: at + track.duration };
+  }
+  return {
+    fix: {
+      key: `track:${book.title}:${track.id}`, label: track.label || track.id, book: imported ? book.id : undefined,
+      lib: imported ? undefined : book.id, own: book.mine, credit: track.synthetic ? 'tts' : undefined,
+      clip: track.duration > 0 ? { src: files, s, e: s + track.duration } : undefined,
+    },
+    where,
+  };
+}

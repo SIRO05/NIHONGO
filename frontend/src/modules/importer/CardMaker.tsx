@@ -5,6 +5,7 @@ import { loadLevels, loadWords } from '@/lib/content';
 import { bookFile, importStatus, ocrStatus, saveStructure, startOcr } from '@/lib/imports';
 import { cardKind, hasText, makeCards, ocrLines, textLines, type KanjiInfo, type Line } from './cards';
 import { restructure } from './restructure';
+import { Icon } from '@/components/Icon';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -68,13 +69,13 @@ export function LessonFinder({ bookId, book, onDone }: { bookId: string; book: B
     }
   };
   return (
-    <div className="notice"><span style={{ fontSize: 22 }}>🔎</span>
+    <div className="notice"><span style={{ fontSize: 22 }}><Icon n="search" /></span>
       <span className="stack" style={{ gap: 6 }}>
         <span className="small">{t('fl.hint')}</span>
         {state === 'ocr' && <span className="small">{t('mk.ocr', { done: ocr[0], total: ocr[1] })}</span>}
         {state === 'work' && <span className="small">{t('mk.working')}</span>}
-        {msg && <span className={`small ${state === 'error' ? 'error-text' : ''}`}>{state === 'done' ? '✅ ' : ''}{msg}</span>}
-        {(state === 'idle' || state === 'error') && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={run}>🔎 {t('fl.run')}</button>}
+        {msg && <span className={`small ${state === 'error' ? 'error-text' : ''}`}>{state === 'done' ? <><Icon n="done" /> </> : ''}{msg}</span>}
+        {(state === 'idle' || state === 'error') && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={run}><Icon n="search" /> {t('fl.run')}</button>}
       </span>
     </div>
   );
@@ -94,10 +95,10 @@ export function AfterImport({ bookId, book, scanned }: { bookId: string; book: B
     importStatus().then((st) => (st.ocr ? findLessons(bookId, book, (d, n) => setOcr([d, n])) : null))
       .then((b) => { setCur(b ?? book); setState(b ? 'found' : 'done'); }, () => { setCur(book); setState('done'); });
   }, [scanned]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!cur) return <div className="notice"><span style={{ fontSize: 22 }}>🔎</span><span className="small">{t('fl.auto')} {ocr[1] ? t('mk.ocr', { done: ocr[0], total: ocr[1] }) : ''}</span></div>;
+  if (!cur) return <div className="notice"><span style={{ fontSize: 22 }}><Icon n="search" /></span><span className="small">{t('fl.auto')} {ocr[1] ? t('mk.ocr', { done: ocr[0], total: ocr[1] }) : ''}</span></div>;
   return (
     <>
-      {state === 'found' && <p className="small" style={{ margin: 0 }}>✅ {t('fl.done', { n: allUnitsCount(cur) })}</p>}
+      {state === 'found' && <p className="small" style={{ margin: 0 }}><Icon n="done" /> {t('fl.done', { n: allUnitsCount(cur) })}</p>}
       <CardMaker bookId={bookId} book={cur} auto />
     </>
   );
@@ -137,9 +138,9 @@ export function CardMaker({ bookId, book, auto = false, onDone }: { bookId: stri
         <span className="small">{t(kind === 'kanji' ? 'mk.hintKanji' : 'mk.hintWords')}</span>
         {state === 'ocr' && <span className="small">{t('mk.ocr', { done: ocr[0], total: ocr[1] })}</span>}
         {state === 'work' && <span className="small">{t('mk.working')}</span>}
-        {msg && <span className={`small ${state === 'error' ? 'error-text' : ''}`}>{state === 'done' ? '✅ ' : ''}{msg}</span>}
+        {msg && <span className={`small ${state === 'error' ? 'error-text' : ''}`}>{state === 'done' ? <><Icon n="done" /> </> : ''}{msg}</span>}
         {(state === 'idle' || state === 'error') && (
-          <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={run}>{has ? `🔄 ${t('mk.remake')}` : `🃏 ${t('mk.make')}`}</button>
+          <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={run}>{has ? <><Icon n="refresh" /> {t('mk.remake')}</> : <><Icon n="plus" /> {t('mk.make')}</>}</button>
         )}
       </span>
     </div>

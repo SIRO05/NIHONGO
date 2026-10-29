@@ -5,7 +5,7 @@ import { useActivity } from '@/hooks/studyTimer';
 import { useMyStats } from '@/hooks/useMyStats';
 import { useT } from '@/i18n';
 import { useAuth } from '@/store/auth';
-import { LevelCards } from './HomePage';
+import { ProgressPanel } from '@/components/ProgressPanel';
 
 export function StatsPage() {
   const t = useT();
@@ -16,13 +16,8 @@ export function StatsPage() {
     <div className="stack" style={{ gap: 24 }}>
       <h1>{t('stats.title')}</h1>
       {!user && <GuestHint />}
+      <ProgressPanel />
       {stats ? <TimeReport data={stats} /> : user ? <Loading /> : null}
-      {!user && (
-        <>
-          <h2>{t('stats.progress')}</h2>
-          <LevelCards />
-        </>
-      )}
     </div>
   );
 }

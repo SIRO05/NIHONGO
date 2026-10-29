@@ -1,4 +1,5 @@
 """Aggregations shared by the student dashboard, teacher panel and admin panel."""
+import re
 from datetime import date, timedelta
 
 from sqlalchemy import func, select
@@ -32,7 +33,8 @@ def progress_summary(db: Session, user_id: int) -> dict:
     rows = db.execute(select(CardProgress.word_id, CardProgress.status).where(CardProgress.user_id == user_id)).all()
     out = {}
     for wid, status in rows:
-        lv = wid.split('-')[0]
+        # the dictionary by level (N3-w1234), one's own cards (own-5), a word book's own words (my-3f9a1c2b-12)
+        lv = wid.split('-')[0] if re.match(r'^N[1-5]-', wid) else 'own' if wid.startswith('own-') else re.sub(r'-\d+$', '', wid)
         d = out.setdefault(lv, {'known': 0, 'learning': 0})
         if status in d:
             d[status] += 1

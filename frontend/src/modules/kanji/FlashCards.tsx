@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AudioButton, playSound, stopSound } from '@/components/AudioButton';
 import { useT } from '@/i18n';
 import { exampleSound, fallbackLang, splitHighlight, wordSound } from '@/lib/content';
@@ -7,6 +7,9 @@ import type { TransLang, Word } from '@/lib/types';
 import { useProgress } from '@/store/progress';
 import { useSettings } from '@/store/settings';
 import { useSwipe } from '@/hooks/useSwipe';
+import { useFixedWords } from '@/lib/wordFixes';
+import { Icon } from '@/components/Icon';
+const WordFixDialog = lazy(() => import('@/components/WordFixDialog'));
 
 function frontSize(text: string) {
   const n = [...text].length;
@@ -28,7 +31,9 @@ export function StatusChip({ id }: { id: string }) {
   return <span className={`chip ${cls}`}>{t(`status.${status}`)}</span>;
 }
 
-export function FlashCards({ words, sectionLabel }: { words: Word[]; sectionLabel: (w: Word) => [string, string] }) {
+export function FlashCards({ words: raw, sectionLabel }: { words: Word[]; sectionLabel: (w: Word) => [string, string] }) {
+  const words = useFixedWords(raw); // the corrections (for everyone + one's own) and one's pictures
+  const [report, setReport] = useState<Word | null>(null); // «⚑ Ошибка в карточке»
   const t = useT();
   const { transLang, autoplay, cardFront } = useSettings();
   const items = useProgress((s) => s.items);
@@ -93,7 +98,7 @@ export function FlashCards({ words, sectionLabel }: { words: Word[]; sectionLabe
       <>
         {toolbar}
         <div className="empty">
-          <div style={{ fontSize: 44 }}>🎉</div>
+          <div style={{ fontSize: 44 }}><Icon n="party" /></div>
           <p>{t('cards.done')}</p>
           <button className="btn primary" onClick={() => { setIdx(0); setFlipped(false); }}>{t('cards.restart')}</button>
         </div>
@@ -106,6 +111,7 @@ export function FlashCards({ words, sectionLabel }: { words: Word[]; sectionLabe
 
   return (
     <div>
+      {report && <Suspense fallback={null}><WordFixDialog word={report} onClose={() => setReport(null)} /></Suspense>}
       {toolbar}
       {/* swipe left = next card, right = previous (finger or mouse, every device); a tap still flips */}
       <div className="flip-wrap swipeable" {...swipe.handlers}
@@ -122,6 +128,7 @@ export function FlashCards({ words, sectionLabel }: { words: Word[]; sectionLabe
           </div>
           <div className="face back">
             <div className="meta"><span className="num">№ {word.num} · {word.level}</span><span className="jp">{word.word}</span></div>
+            {word.picture && <img className="card-picture" src={word.picture} alt="" />}
             <div className="reading">{word.reading}</div>
             <div className="meaning">{word.tr[transLang]} <FallbackMark word={word} field="tr" lang={transLang} /></div>
             {word.ex.ja && (
@@ -132,7 +139,8 @@ export function FlashCards({ words, sectionLabel }: { words: Word[]; sectionLabe
               <AudioButton sound={wordSound(word)} label={t('cards.word')} />
               {word.ex.ja && <AudioButton sound={exampleSound(word)} label={t('vocab.exampleBtn')} />}
             </div>
-            {word.credit && <div className="small muted credit">🎙 {t('vocab.audioBy', { who: word.credit })}</div>}
+            <button className="btn sm ghost card-report" onClick={(e) => { e.stopPropagation(); setReport(word); }}><Icon n="flag" /> {t('wf.report')}</button>
+            {word.credit && <div className="small muted credit"><Icon n="mic" /> {t('vocab.audioBy', { who: word.credit })}</div>}
             <div className="section-tag"><b>SECTION {secNum}</b>　｜　<span className="jp">{secTitle}</span></div>
           </div>
         </div>
@@ -145,7 +153,7 @@ export function FlashCards({ words, sectionLabel }: { words: Word[]; sectionLabe
         </button>
         <button className="btn" onClick={flip} title={t('cards.flip')} aria-label={t('cards.flip')}>↻<span className="cc-long"> {t('cards.flip')}</span></button>
         <button className="btn good" onClick={() => mark('known')} title={t('cards.know')}>
-          ✓ <span className="cc-long">{t('cards.know')}</span><span className="cc-short">{t('cards.knowShort')}</span>
+          <Icon n="check" /> <span className="cc-long">{t('cards.know')}</span><span className="cc-short">{t('cards.knowShort')}</span>
         </button>
         <button className="btn icon" onClick={() => go(1)} aria-label="next">→</button>
       </div>
